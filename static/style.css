@@ -113,11 +113,11 @@ textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px rgba(49,94,251,
 .preview-toolbar p { margin:0; color:var(--muted); font-size:13px; }
 .preview-toolbar small { color:var(--muted); font-size:12px; }
 .preview-scroll #printSheet { display:block; width:var(--sheet-width); margin-inline:auto; zoom:var(--preview-scale,1); color:#171717; }
-.preview-scroll .worksheet-page { display:grid; place-items:center; min-height:var(--sheet-height); margin-bottom:16px; padding:12mm; background:white; box-shadow:0 2px 10px rgba(22,32,51,.14); }
+.preview-scroll .worksheet-page { display:grid; align-items:start; justify-items:center; min-height:var(--sheet-height); margin-bottom:16px; padding:12mm; background:white; box-shadow:0 2px 10px rgba(22,32,51,.14); }
 .worksheet-lines { display:flex; flex-direction:column; gap:2mm; }
 .worksheet-page.vertical .worksheet-lines { flex-direction:row-reverse; }
 .worksheet-line { display:flex; align-items:flex-start; justify-content:center; break-inside:avoid; }
-.worksheet-page.vertical .worksheet-line { flex-direction:column; }
+.worksheet-page.vertical .worksheet-line { flex-direction:column; justify-content:flex-start; }
 #printSheet .writing-grid { width:var(--cell); flex:none; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
 #printSheet .pinyin-guide { height:calc(var(--cell) * .32); font-size:calc(var(--cell) * .23); }
 #printSheet .hanzi-square { width:var(--cell); height:var(--cell); font-size:calc(var(--cell) * .62); border-width:.25mm; }
