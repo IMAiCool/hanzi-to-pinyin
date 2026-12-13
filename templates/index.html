@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>汉字转带声调拼音</title>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='print-grid-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='print-stroke-2') }}">
 </head>
 <body>
   <main class="container">
@@ -61,7 +61,16 @@
       <h2 id="definitionTitle">字音释义</h2>
       <button id="closeDefinitionBtn" class="dialog-close" type="button" aria-label="关闭释义">×</button>
     </div>
-    <div id="definitionContent" class="definition-content"></div>
+    <div class="definition-content">
+      <section id="definitionStrokePanel" class="definition-stroke-panel" aria-label="汉字笔顺" hidden>
+        <div class="definition-stroke-title">
+          <h3>笔顺示范</h3><button id="strokePlayPause" class="copy-button" type="button" hidden>暂停动画</button>
+        </div>
+        <p id="definitionStrokeStatus" class="worksheet-hint" aria-live="polite"></p>
+        <div id="definitionStrokeContent"></div>
+      </section>
+      <div id="definitionContent"></div>
+    </div>
   </dialog>
   <dialog id="gridSettings" class="worksheet-dialog" aria-labelledby="gridSettingsTitle">
     <form method="dialog">
@@ -91,7 +100,7 @@
   </dialog>
   <div id="printSheet" aria-hidden="true"></div>
   <style id="worksheetPageStyle"></style>
-  <script src="{{ url_for('static', filename='worksheet.js', v='print-grid-1') }}" defer></script>
-  <script src="{{ url_for('static', filename='app.js', v='print-grid-1') }}" defer></script>
+  <script src="{{ url_for('static', filename='worksheet.js', v='print-stroke-2') }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js', v='print-stroke-2') }}" defer></script>
 </body>
 </html>
