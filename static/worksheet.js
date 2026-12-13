@@ -118,11 +118,10 @@ const Worksheet = (() => {
     const wrap = element("div", "uniform-select");
     const trigger = element("button", "uniform-select-trigger");
     const list = element("div", "uniform-select-menu");
-    const label = select.getAttribute("aria-label") || select.labels?.[0]?.textContent || "";
+    const label = () => select.getAttribute("aria-label") || select.labels?.[0]?.textContent || "";
     list.id = select.id + "-menu";
     list.hidden = true;
     list.setAttribute("role","listbox");
-    list.setAttribute("aria-label",label);
     trigger.type = "button";
     trigger.setAttribute("aria-haspopup","listbox");
     trigger.setAttribute("aria-controls",list.id);
@@ -146,7 +145,9 @@ const Worksheet = (() => {
     function sync() {
       const summary = select.selectedOptions[0]?.textContent || "";
       trigger.textContent = summary;
-      trigger.setAttribute("aria-label",label + "：" + summary);
+      const name = label();
+      trigger.setAttribute("aria-label",name + "：" + summary);
+      list.setAttribute("aria-label",name);
       options.forEach((item, index) => item.setAttribute("aria-selected", String(index === select.selectedIndex)));
     }
     function close(focus = false) {
@@ -159,8 +160,19 @@ const Worksheet = (() => {
       activeMenu?.close();
       activeMenu = {wrap, close};
       list.hidden = false;
+      const bounds = wrap.getBoundingClientRect();
+      const modal = wrap.closest("dialog")?.getBoundingClientRect();
+      const below = Math.min(innerHeight,modal?.bottom ?? innerHeight) - bounds.bottom - 9;
+      const above = bounds.top - Math.max(0,modal?.top ?? 0) - 9;
+      const opensUp = below < Math.min(205,list.scrollHeight) && above > below;
+      wrap.classList.toggle("opens-up",opensUp);
+      list.style.maxHeight = Math.min(205,Math.max(40,opensUp ? above : below)) + "px";
       trigger.setAttribute("aria-expanded","true");
-      options[Math.max(0,select.selectedIndex)]?.focus({preventScroll:true});
+      const current = options[Math.max(0,select.selectedIndex)];
+      if (current) {
+        list.scrollTop = current.offsetTop - (list.clientHeight - current.offsetHeight) / 2;
+        current.focus({preventScroll:true});
+      }
     }
     trigger.addEventListener("click", () => list.hidden ? open() : close());
     trigger.addEventListener("keydown", event => {
@@ -176,9 +188,11 @@ const Worksheet = (() => {
     wrap.addEventListener("focusout", event => { if (!wrap.contains(event.relatedTarget)) close(); });
     select.addEventListener("change", sync);
     sync();
+    return sync;
   }
 
-  [gridType, mode, direction, paper].forEach(styledSelect);
+  [gridType, columnsControl, fontControl, mode, direction, paper].forEach(styledSelect);
+  const syncCountSelect = styledSelect(count);
   document.addEventListener("pointerdown", event => { if (activeMenu && !activeMenu.wrap.contains(event.target)) activeMenu.close(); });
   gridType.addEventListener("change", () => {
     if (!Object.hasOwn(gridLabels,gridType.value)) return;
@@ -404,6 +418,7 @@ const Worksheet = (() => {
   function updateOptions() {
     const vertical = direction.value === "vertical", practice = mode.value === "practice";
     $("printLineLabel").textContent = (vertical ? "每列" : "每行") + (practice ? "格数" : "字数");
+    syncCountSelect();
     $("strokeOption").hidden = !practice;
     strokes.disabled = !practice;
     $("printHint").textContent = practice && strokes.checked
