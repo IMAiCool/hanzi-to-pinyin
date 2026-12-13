@@ -12,7 +12,7 @@ const Worksheet = (() => {
   const sheetLimit = 1000, imageLimit = 400, strokeLimit = 120;
   const sampleData = new Map(), tileModels = new WeakMap();
   const gridLabels = {tian:"田字格", mi:"米字格", square:"方格"};
-  let data = [], type = "tian", printJob, pageWidth = 210, screenColumns = 0, activeMenu;
+  let data = [], type = "tian", printJob, pageWidth = 210, worksheetWidth = 0, screenColumns = 0, activeMenu;
   try {
     const savedGrid = localStorage.getItem("pinyin.gridType");
     if (Object.hasOwn(gridLabels, savedGrid)) type = savedGrid;
@@ -440,7 +440,7 @@ const Worksheet = (() => {
     const {vertical, practice, landscape, perLine, withStrokes, grid} = options;
     const size = landscape ? [297, 210] : [210, 297];
     const width = size[0] - 25, height = size[1] - 25;
-    const cell = Math.min(19, (vertical ? height / 1.32 : width) / perLine);
+    const cell = Math.floor(Math.min(19, (vertical ? height / 1.32 : width) / perLine) * 1000) / 1000;
     const groupSize = vertical ? cell : cell * 1.32;
     const groupsPerPage = Math.max(1, Math.floor(((vertical ? width : height) + 2) / (groupSize + 2)));
     const lineTotal = practice
@@ -463,6 +463,14 @@ const Worksheet = (() => {
     }
     const missing = withStrokes ? new Set(items.map(item => item.char).filter(char => isHan(char) && !paths.has(char))).size : 0;
     const pages = chunks(groups, groupsPerPage);
+    if (vertical) {
+      const maxColumns = Math.max(...pages.map(page => page.length));
+      worksheetWidth = maxColumns*cell + (maxColumns-1)*2;
+    } else {
+      const maxCells = groups.reduce((max, line) => Math.max(max,line.length),0);
+      worksheetWidth = maxCells*cell;
+    }
+    sheet.style.setProperty("--worksheet-width", worksheetWidth + "mm");
     const documentPages = document.createDocumentFragment();
     pages.forEach(page => {
       const wrapper = element("section", "worksheet-page" + (vertical ? " vertical" : ""));
@@ -571,6 +579,7 @@ const Worksheet = (() => {
 
   async function makeCleanPdf(report) {
     const pages = snapshotPaper(), wmm = pageWidth, hmm = pageWidth === 210 ? 297 : 210;
+    const margin = (wmm - worksheetWidth) / 2;
     const width=(wmm*72/25.4).toFixed(3), height=(hmm*72/25.4).toFixed(3);
     const dpi=180/25.4, canvas=document.createElement("canvas");
     canvas.width=Math.round(wmm*dpi); canvas.height=Math.round(hmm*dpi);
@@ -598,16 +607,11 @@ const Worksheet = (() => {
       ctx.setTransform(dpi,0,0,dpi,0,0);
       ctx.fillStyle="#fff"; ctx.fillRect(0,0,wmm+.5,hmm+.5);
       const tileHeight = cell * 1.32;
-      const band = vertical ? cell : tileHeight;
-      const bandStart = vertical ? (wmm - (lines.length*band + (lines.length-1)*2)) / 2 : 12;
-      lines.forEach((line,l)=>{
-        const lineStart = vertical ? 12 : (wmm - line.length*cell) / 2;
-        line.forEach((model,n)=>{
-          const x = vertical ? wmm-bandStart-cell-l*(cell+2) : lineStart+n*cell;
-          const y = vertical ? lineStart+n*tileHeight : bandStart+l*(tileHeight+2);
-          paintPdfTile(ctx,x,y,cell,model);
-        });
-      });
+      lines.forEach((line,l)=>line.forEach((model,n)=>{
+        const x = vertical ? wmm-margin-cell-l*(cell+2) : margin+n*cell;
+        const y = 12 + (vertical ? n*tileHeight : l*(tileHeight+2));
+        paintPdfTile(ctx,x,y,cell,model);
+      }));
       const jpeg=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("无法生成 PDF 页面")),"image/jpeg",.94));
       const bytes=new Uint8Array(await jpeg.arrayBuffer());
       const id=3+i*3;
