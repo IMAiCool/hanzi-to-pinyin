@@ -128,3 +128,5 @@ textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px rgba(49,94,251,
 .definition-stroke-steps { display:flex; flex-wrap:wrap; gap:5px; }
 .definition-stroke-step { width:49px; color:#52617a; font-size:12px; text-align:center; }
 .definition-stroke-step svg { display:block; width:100%; aspect-ratio:1; margin-bottom:2px; border:1px solid #dfe5ee; background:white; fill:#24324a; }
+.definition-content { white-space:normal; }
+#definitionContent { white-space:pre-wrap; }
