@@ -8,6 +8,7 @@ const Worksheet = (() => {
   const strokes = $("printStrokes"), status = $("printStatus"), submit = $("printSubmit"), cancel = $("printCancel");
   const sheet = $("printSheet"), pageStyle = $("worksheetPageStyle");
   const preview = $("printPreview"), previewPages = $("previewPages"), previewPrint = $("previewPrint");
+  const columnsControl = $("fullColumns"), fontControl = $("fullFontSize");
   const sheetLimit = 1000, imageLimit = 400, strokeLimit = 120;
   const sampleData = new Map();
   let data = [], type = "tian", printJob, pageWidth = 210;
@@ -19,6 +20,29 @@ const Worksheet = (() => {
     gridToggle.title = "点击切换为" + (type === "mi" ? "田字格" : "米字格");
   }
   showGridType();
+  try {
+    const savedColumns = Number(localStorage.getItem("pinyin.fullColumns"));
+    if (Number.isInteger(savedColumns) && savedColumns >= 1 && savedColumns <= 20) columnsControl.value = String(savedColumns);
+    const savedFont = localStorage.getItem("pinyin.fullFontSize");
+    if (["75","100","125","140"].includes(savedFont)) fontControl.value = savedFont;
+  } catch {}
+  function applyScreenLayout() {
+    const columns = Number(columnsControl.value);
+    const scale = Number(fontControl.value) / 100;
+    full.style.setProperty("--grid-font-scale", scale);
+    full.classList.toggle("fixed-grid-columns", Boolean(columns));
+    if (columns) {
+      full.style.setProperty("--result-cols", columns);
+      full.style.setProperty("--result-col-width", "calc(" + (100/columns) + "% - var(--result-gap) * " + ((columns-1)/columns) + ")");
+    }
+    try {
+      localStorage.setItem("pinyin.fullColumns", columnsControl.value);
+      localStorage.setItem("pinyin.fullFontSize", fontControl.value);
+    } catch {}
+  }
+  columnsControl.addEventListener("change", applyScreenLayout);
+  fontControl.addEventListener("change", applyScreenLayout);
+  applyScreenLayout();
 
   function element(tag, cls, text) {
     const node = document.createElement(tag);
@@ -80,8 +104,8 @@ const Worksheet = (() => {
     if (data.length) render(data);
   });
 
-  function imageBlob(items, grid) {
-    const cols = Math.min(8, items.length);
+  function imageBlob(items, grid, columns, fontScale) {
+    const cols = Math.min(columns || 8, items.length);
     const width = 112, height = 150, gap = 8, padding = 9;
     const logicalWidth = cols * (width + gap) - gap + padding * 2;
     const logicalHeight = Math.ceil(items.length / cols) * (height + gap) - gap + padding * 2;
@@ -115,9 +139,9 @@ const Worksheet = (() => {
       }
       ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.setLineDash([]);
       ctx.strokeRect(x, top, width, width);
-      ctx.fillStyle = edge; ctx.font = '25px Georgia, serif';
+      ctx.fillStyle = edge; ctx.font = (25 * fontScale) + 'px Georgia, serif';
       ctx.fillText(displayPinyin(item.pinyin), centerX, y + 19, width - 4);
-      ctx.font = '60px KaiTi, "Kaiti SC", STKaiti, "Noto Serif CJK SC", SimSun, serif';
+      ctx.font = (60 * fontScale) + 'px KaiTi, "Kaiti SC", STKaiti, "Noto Serif CJK SC", SimSun, serif';
       ctx.fillText(displayChar(item.char), centerX, centerY + 2, width - 4);
     });
     return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("无法生成图片")), "image/png"));
@@ -134,7 +158,7 @@ const Worksheet = (() => {
     if (data.length > imageLimit) return showMessage("复制图片每次最多 400 格，可以分段复制，或直接打印。", true);
     let png;
     try {
-      png = imageBlob(data, type);
+      png = imageBlob(data, type, Number(columnsControl.value), Number(fontControl.value) / 100);
       if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error("clipboard unsupported");
       await navigator.clipboard.write([new ClipboardItem({"image/png": png})]);
       showMessage("已复制格子图片。");
