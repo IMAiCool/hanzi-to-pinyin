@@ -6,11 +6,11 @@ const Worksheet = (() => {
   const dialog = $("printSettings"), form = $("worksheetForm");
   const mode = $("printMode"), direction = $("printDirection"), count = $("printLineSize"), paper = $("printPaper");
   const strokes = $("printStrokes"), status = $("printStatus"), submit = $("printSubmit"), cancel = $("printCancel");
-  const sheet = $("printSheet"), pageStyle = $("worksheetPageStyle");
+  const sheet = $("printSheet");
   const preview = $("printPreview"), previewPages = $("previewPages"), previewPrint = $("previewPrint");
   const columnsControl = $("fullColumns"), fontControl = $("fullFontSize");
   const sheetLimit = 1000, imageLimit = 400, strokeLimit = 120;
-  const sampleData = new Map();
+  const sampleData = new Map(), tileModels = new WeakMap();
   const gridLabels = {tian:"田字格", mi:"米字格", square:"方格"};
   let data = [], type = "tian", printJob, pageWidth = 210, screenColumns = 0, activeMenu;
   try {
@@ -96,6 +96,7 @@ const Worksheet = (() => {
     }
     square.appendChild(paths ? strokeGraphic(paths) : element("span", "", displayChar(item.char ?? "")));
     tile.append(guide, square);
+    tileModels.set(tile, {item, paths, grid});
     return tile;
   }
 
@@ -466,7 +467,6 @@ const Worksheet = (() => {
     const notice = $("previewNotice");
     notice.hidden = !withStrokes;
     notice.textContent = withStrokes ? "笔顺数据来自 Hanzi Writer Data" + (missing ? "；" + missing + " 个不同汉字暂无笔顺。" : "。") : "";
-    pageStyle.textContent = "@page { size:A4 " + (landscape ? "landscape" : "portrait") + "; margin:0; }";
   }
 
   form.addEventListener("submit", async event => {
@@ -488,6 +488,7 @@ const Worksheet = (() => {
       printLayout(items, options, paths);
       if (job.signal.aborted) return;
       dialog.close();
+      $("pdfStatus").textContent = "";
       preview.showModal();
       previewPages.scrollTop = 0;
       fitPreview();
@@ -508,27 +509,127 @@ const Worksheet = (() => {
   $("previewClose").addEventListener("click", () => preview.close());
   $("previewBack").addEventListener("click", () => { preview.close(); dialog.showModal(); });
 
-  function restorePreview() {
-    document.body.classList.remove("worksheet-print");
-    if (sheet.parentNode !== previewPages) previewPages.appendChild(sheet);
-    previewPrint.disabled = false;
-  }
-  previewPrint.addEventListener("click", async () => {
-    if (!preview.open || !sheet.childElementCount) return;
-    previewPrint.disabled = true;
-    try {
-      if (document.fonts?.ready) await document.fonts.ready;
-      if (!preview.open) return;
-      document.body.appendChild(sheet);
-      document.body.classList.add("worksheet-print");
-      window.print();
-    } catch {
-      restorePreview();
-      showMessage("无法打开打印窗口，请检查浏览器设置。", true);
-    } finally {
-      if (!document.body.classList.contains("worksheet-print")) previewPrint.disabled = false;
+  function paintPdfTile(ctx, x, y, cell, model) {
+    const {item, paths, grid} = model;
+    const guide = .32 * cell, top = y + guide, cx = x + cell/2, cy = top + cell/2;
+    function line(x0,y0,x1,y1,weight,color,dash=[]) {
+      ctx.beginPath(); ctx.lineWidth=weight; ctx.strokeStyle=color; ctx.setLineDash(dash);
+      ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke();
     }
-  });
-  window.addEventListener("afterprint", restorePreview);
+    const grey = "#8e96a3", dash = [.65,.65], dark = "#182132";
+    line(x,y,x+cell,y,.18,grey);
+    for (const n of [1,2]) line(x,y+guide*n/3,x+cell,y+guide*n/3,.18,grey,dash);
+    if (grid !== "square") {
+      line(x,cy,x+cell,cy,.18,grey,dash);
+      line(cx,top,cx,top+cell,.18,grey,dash);
+    }
+    if (grid === "mi") {
+      line(x,top,x+cell,top+cell,.18,grey,dash);
+      line(x+cell,top,x,top+cell,.18,grey,dash);
+    }
+    ctx.strokeStyle=dark; ctx.lineWidth=.25; ctx.setLineDash([]);
+    ctx.strokeRect(x,top,cell,cell);
+    ctx.fillStyle=dark; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.font=(cell*.23)+'px Georgia,serif';
+    ctx.fillText(displayPinyin(item.pinyin ?? ""),cx,y+guide/2,cell-.5);
+    if (paths) {
+      const span=cell*.9;
+      ctx.save();
+      ctx.translate(x+cell*.05,top+cell*.05+span*900/1024);
+      ctx.scale(span/1024,-span/1024);
+      ctx.fillStyle="#aaaaaa";
+      paths.forEach(path=>ctx.fill(new Path2D(path)));
+      ctx.restore();
+    } else {
+      ctx.font=(cell*.62)+'px KaiTi,"Kaiti SC",STKaiti,"Noto Serif CJK SC","Songti SC",SimSun,serif';
+      ctx.fillText(displayChar(item.char ?? ""),cx,cy+.12,cell-.5);
+    }
+  }
+
+  function snapshotPaper() {
+    return Array.from(sheet.children,page=>({
+      vertical:page.classList.contains("vertical"),
+      cell:parseFloat(page.style.getPropertyValue("--cell")),
+      lines:Array.from(page.querySelectorAll(".worksheet-line"),line=>Array.from(line.children,tile=>tileModels.get(tile)))
+    }));
+  }
+
+  async function makeCleanPdf(report) {
+    const pages = snapshotPaper(), wmm = pageWidth, hmm = pageWidth === 210 ? 297 : 210;
+    const width=(wmm*72/25.4).toFixed(3), height=(hmm*72/25.4).toFixed(3);
+    const dpi=180/25.4, canvas=document.createElement("canvas");
+    canvas.width=Math.round(wmm*dpi); canvas.height=Math.round(hmm*dpi);
+    const ctx=canvas.getContext("2d",{alpha:false});
+    const offsets=[0], parts=[];
+    const encoder = new TextEncoder();
+    let length=0;
+    function add(part) {
+      const bytes=typeof part==="string" ? encoder.encode(part) : part;
+      parts.push(bytes); length+=bytes.byteLength;
+    }
+    function object(id, content, bytes) {
+      offsets[id]=length;
+      add(id+" 0 obj\n"+content);
+      if (bytes) { add("\nstream\n"); add(bytes); add("\nendstream"); }
+      add("\nendobj\n");
+    }
+    add("%PDF-1.4\n");
+    object(1,"<< /Type /Catalog /Pages 2 0 R >>");
+    const kids=pages.map((_,i)=>(3+i*3)+" 0 R");
+    object(2,"<< /Type /Pages /Count "+pages.length+" /Kids ["+kids.join(" ")+"] >>");
+    for (let i=0;i<pages.length;i++) {
+      report(i+1,pages.length);
+      const {vertical,cell,lines}=pages[i];
+      ctx.setTransform(dpi,0,0,dpi,0,0);
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,wmm+.5,hmm+.5);
+      lines.forEach((line,l)=>line.forEach((model,n)=>{
+        const x=vertical ? wmm-12-cell-l*(cell+2) : 12+n*cell;
+        const y=vertical ? 12+n*cell*1.32 : 12+l*(cell*1.32+2);
+        paintPdfTile(ctx,x,y,cell,model);
+      }));
+      const jpeg=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("无法生成 PDF 页面")),"image/jpeg",.94));
+      const bytes=new Uint8Array(await jpeg.arrayBuffer());
+      const id=3+i*3;
+      const content=encoder.encode("q\n"+width+" 0 0 "+height+" 0 0 cm\n/Sheet Do\nQ");
+      object(id,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+width+" "+height+"] /Resources << /XObject << /Sheet "+(id+2)+" 0 R >> >> /Contents "+(id+1)+" 0 R >>");
+      object(id+1,"<< /Length "+content.length+" >>",content);
+      object(id+2,"<< /Type /XObject /Subtype /Image /Width "+canvas.width+" /Height "+canvas.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+bytes.length+" >>",bytes);
+    }
+    const start=length;
+    add("xref\n0 "+offsets.length+"\n0000000000 65535 f \n");
+    offsets.slice(1).forEach(offset=>add(String(offset).padStart(10,"0")+" 00000 n \n"));
+    add("trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+start+"\n%%EOF\n");
+    canvas.width=0; canvas.height=0;
+    return new Blob(parts,{type:"application/pdf"});
+  }
+
+  const downloadPdf = $("previewDownload"), pdfStatus = $("pdfStatus");
+  async function presentPdf(openForPrint) {
+    if (!preview.open || !sheet.childElementCount) return;
+    const tab = openForPrint ? window.open("about:blank","_blank") : null;
+    if (tab) tab.opener = null;
+    previewPrint.disabled = downloadPdf.disabled = true;
+    try {
+      const pdf=await makeCleanPdf((page,total)=>{pdfStatus.textContent="正在生成 PDF "+page+"/"+total+"…";});
+      const url=URL.createObjectURL(pdf);
+      if (tab && !tab.closed) {
+        tab.location.replace(url);
+        pdfStatus.textContent="PDF 已打开，请用查看器的打印按钮。";
+      } else {
+        const link=element("a");
+        link.href=url; link.download="拼音练习.pdf";
+        document.body.appendChild(link); link.click(); link.remove();
+        pdfStatus.textContent="已下载 PDF，可打开后打印。";
+      }
+      setTimeout(()=>URL.revokeObjectURL(url),300000);
+    } catch {
+      if (tab && !tab.closed) tab.close();
+      pdfStatus.textContent="未能生成 PDF，请减少内容后重试。";
+    } finally {
+      previewPrint.disabled = downloadPdf.disabled = false;
+    }
+  }
+  previewPrint.addEventListener("click", ()=>presentPdf(true));
+  downloadPdf.addEventListener("click", ()=>presentPdf(false));
   return {render, clear, showDefinitionStrokes, closeDefinitionStrokes};
 })();
