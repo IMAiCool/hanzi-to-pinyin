@@ -597,11 +597,17 @@ const Worksheet = (() => {
       const {vertical,cell,lines}=pages[i];
       ctx.setTransform(dpi,0,0,dpi,0,0);
       ctx.fillStyle="#fff"; ctx.fillRect(0,0,wmm+.5,hmm+.5);
-      lines.forEach((line,l)=>line.forEach((model,n)=>{
-        const x=vertical ? wmm-12-cell-l*(cell+2) : 12+n*cell;
-        const y=vertical ? 12+n*cell*1.32 : 12+l*(cell*1.32+2);
-        paintPdfTile(ctx,x,y,cell,model);
-      }));
+      const tileHeight = cell * 1.32;
+      const band = vertical ? cell : tileHeight;
+      const bandStart = ((vertical ? wmm : hmm) - (lines.length*band + (lines.length-1)*2)) / 2;
+      lines.forEach((line,l)=>{
+        const lineStart = ((vertical ? hmm : wmm) - line.length*(vertical ? tileHeight : cell)) / 2;
+        line.forEach((model,n)=>{
+          const x = vertical ? wmm-bandStart-cell-l*(cell+2) : lineStart+n*cell;
+          const y = vertical ? lineStart+n*tileHeight : bandStart+l*(tileHeight+2);
+          paintPdfTile(ctx,x,y,cell,model);
+        });
+      });
       const jpeg=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("无法生成 PDF 页面")),"image/jpeg",.94));
       const bytes=new Uint8Array(await jpeg.arrayBuffer());
       const id=3+i*3;
