@@ -2,16 +2,23 @@
 
 const Worksheet = (() => {
   const $ = id => document.getElementById(id);
-  const full = $("fullPinyin"), gridType = $("gridType"), copy = $("copyGridBtn"), print = $("printGridBtn");
-  const settings = $("gridSettings"), dialog = $("printSettings"), form = $("worksheetForm");
+  const full = $("fullPinyin"), gridToggle = $("gridSettingsBtn"), copy = $("copyGridBtn"), print = $("printGridBtn");
+  const dialog = $("printSettings"), form = $("worksheetForm");
   const mode = $("printMode"), direction = $("printDirection"), count = $("printLineSize"), paper = $("printPaper");
   const strokes = $("printStrokes"), status = $("printStatus"), submit = $("printSubmit"), cancel = $("printCancel");
   const sheet = $("printSheet"), pageStyle = $("worksheetPageStyle");
+  const preview = $("printPreview"), previewPages = $("previewPages"), previewPrint = $("previewPrint");
   const sheetLimit = 1000, imageLimit = 400, strokeLimit = 120;
   const sampleData = new Map();
-  let data = [], type = "tian", printJob;
+  let data = [], type = "tian", printJob, pageWidth = 210;
   try { if (localStorage.getItem("pinyin.gridType") === "mi") type = "mi"; } catch {}
-  gridType.value = type;
+  const gridLabel = () => type === "mi" ? "米字格" : "田字格";
+  function showGridType() {
+    gridToggle.textContent = gridLabel() + " ↔";
+    gridToggle.setAttribute("aria-label", "切换格型，当前为" + gridLabel());
+    gridToggle.title = "点击切换为" + (type === "mi" ? "田字格" : "米字格");
+  }
+  showGridType();
 
   function element(tag, cls, text) {
     const node = document.createElement(tag);
@@ -66,9 +73,9 @@ const Worksheet = (() => {
     data = [];
     copy.disabled = print.disabled = true;
   }
-  $("gridSettingsBtn").addEventListener("click", () => settings.showModal());
-  gridType.addEventListener("change", () => {
-    type = gridType.value === "mi" ? "mi" : "tian";
+  gridToggle.addEventListener("click", () => {
+    type = type === "mi" ? "tian" : "mi";
+    showGridType();
     try { localStorage.setItem("pinyin.gridType", type); } catch {}
     if (data.length) render(data);
   });
@@ -347,6 +354,10 @@ const Worksheet = (() => {
       wrapper.appendChild(lines); documentPages.appendChild(wrapper);
     });
     sheet.replaceChildren(documentPages);
+    pageWidth = size[0];
+    sheet.style.setProperty("--sheet-width", size[0] + "mm");
+    sheet.style.setProperty("--sheet-height", size[1] + "mm");
+    $("previewSummary").textContent = "A4 " + (landscape ? "横向" : "纵向") + " · " + pages.length + " 页 · " + (grid === "mi" ? "米字格" : "田字格");
     pageStyle.textContent = "@page { size:A4 " + (landscape ? "landscape" : "portrait") + "; margin:12mm; }";
   }
 
@@ -367,11 +378,11 @@ const Worksheet = (() => {
       const paths = options.withStrokes ? await loadStrokes(items, job.signal) : new Map();
       if (job.signal.aborted) return;
       printLayout(items, options, paths);
-      document.body.classList.add("worksheet-print");
-      if (document.fonts?.ready) await document.fonts.ready;
-      if (job.signal.aborted) { document.body.classList.remove("worksheet-print"); sheet.replaceChildren(); return; }
+      if (job.signal.aborted) return;
       dialog.close();
-      window.print();
+      preview.showModal();
+      previewPages.scrollTop = 0;
+      fitPreview();
     } catch (error) {
       status.textContent = error.message || "无法准备打印内容。";
       document.body.classList.remove("worksheet-print");
@@ -379,9 +390,37 @@ const Worksheet = (() => {
       printJob = null; submit.disabled = false;
     }
   });
-  window.addEventListener("afterprint", () => {
+  function fitPreview() {
+    if (!preview.open) return;
+    const fullWidth = pageWidth * 96 / 25.4;
+    sheet.style.setProperty("--preview-scale", Math.min(1, Math.max(.2, (previewPages.clientWidth - 28) / fullWidth)));
+  }
+  if (window.ResizeObserver) new ResizeObserver(fitPreview).observe(previewPages);
+  window.addEventListener("resize", fitPreview);
+  $("previewClose").addEventListener("click", () => preview.close());
+  $("previewBack").addEventListener("click", () => { preview.close(); dialog.showModal(); });
+
+  function restorePreview() {
     document.body.classList.remove("worksheet-print");
-    sheet.replaceChildren();
+    if (sheet.parentNode !== previewPages) previewPages.appendChild(sheet);
+    previewPrint.disabled = false;
+  }
+  previewPrint.addEventListener("click", async () => {
+    if (!preview.open || !sheet.childElementCount) return;
+    previewPrint.disabled = true;
+    try {
+      if (document.fonts?.ready) await document.fonts.ready;
+      if (!preview.open) return;
+      document.body.appendChild(sheet);
+      document.body.classList.add("worksheet-print");
+      window.print();
+    } catch {
+      restorePreview();
+      showMessage("无法打开打印窗口，请检查浏览器设置。", true);
+    } finally {
+      if (!document.body.classList.contains("worksheet-print")) previewPrint.disabled = false;
+    }
   });
+  window.addEventListener("afterprint", restorePreview);
   return {render, clear, showDefinitionStrokes, closeDefinitionStrokes};
 })();
