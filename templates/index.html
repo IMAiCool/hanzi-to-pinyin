@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>汉字转带声调拼音</title>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='grid-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='full-grid-1') }}">
 </head>
 <body>
   <main class="container">
@@ -38,10 +38,10 @@
 
     <section class="card">
       <div class="section-title">
-        <h2>拼音格与田字格</h2>
+        <h2>分割拼音</h2>
         <button id="copySplitBtn" class="copy-button" type="button" disabled>复制分割结果</button>
       </div>
-      <div id="splitPinyin" class="split-output empty-state">转换后，每个字上方显示拼音格，下方显示田字格。</div>
+      <div id="splitPinyin" class="split-output empty-state">每个字符均提供“字(音)”“拼音”“字+音”三种复制格式。</div>
     </section>
 
     <footer class="site-footer">
@@ -58,6 +58,6 @@
     </div>
     <div id="definitionContent" class="definition-content"></div>
   </dialog>
-  <script src="{{ url_for('static', filename='app.js', v='grid-1') }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js', v='full-grid-1') }}" defer></script>
 </body>
 </html>
