@@ -599,9 +599,9 @@ const Worksheet = (() => {
       ctx.fillStyle="#fff"; ctx.fillRect(0,0,wmm+.5,hmm+.5);
       const tileHeight = cell * 1.32;
       const band = vertical ? cell : tileHeight;
-      const bandStart = ((vertical ? wmm : hmm) - (lines.length*band + (lines.length-1)*2)) / 2;
+      const bandStart = vertical ? (wmm - (lines.length*band + (lines.length-1)*2)) / 2 : 12;
       lines.forEach((line,l)=>{
-        const lineStart = ((vertical ? hmm : wmm) - line.length*(vertical ? tileHeight : cell)) / 2;
+        const lineStart = vertical ? 12 : (wmm - line.length*cell) / 2;
         line.forEach((model,n)=>{
           const x = vertical ? wmm-bandStart-cell-l*(cell+2) : lineStart+n*cell;
           const y = vertical ? lineStart+n*tileHeight : bandStart+l*(tileHeight+2);
