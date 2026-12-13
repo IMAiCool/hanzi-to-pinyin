@@ -95,7 +95,7 @@ textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px rgba(49,94,251,
 .worksheet-dialog::backdrop { background:rgba(22,32,51,.45); }
 .worksheet-dialog h2 { margin:0 0 15px; font-size:21px; }
 .worksheet-dialog label { display:block; font-size:14px; font-weight:600; }
-.worksheet-dialog select,.worksheet-dialog input[type=number] { display:block; width:100%; margin-top:5px; padding:8px; background:white; color:var(--ink); border:1px solid #cfd6e4; border-radius:8px; font:inherit; }
+.worksheet-dialog select { display:block; width:100%; margin-top:5px; padding:8px; background:white; color:var(--ink); border:1px solid #cfd6e4; border-radius:8px; font:inherit; }
 .worksheet-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .worksheet-dialog .stroke-option { margin-top:14px; }
 .worksheet-dialog [hidden] { display:none; }
@@ -142,7 +142,7 @@ textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px rgba(49,94,251,
 
 .full-layout { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0 0 10px; color:var(--muted); font-size:13px; }
 .full-layout select { padding:5px 7px; border:1px solid #cfd6e4; border-radius:7px; background:white; color:var(--ink); font:inherit; }
-.full-layout label:not(:first-child) { margin-inline-start:5px; }
+.full-layout-field { display:flex; align-items:center; gap:6px; }
 #fullPinyin { --result-gap:12px; --grid-font-scale:1; }
 #fullPinyin:not(.placeholder) { gap:var(--result-gap); }
 #fullPinyin.fixed-grid-columns:not(.placeholder) { display:grid; grid-template-columns:repeat(var(--result-cols),minmax(0,min(140px,var(--result-col-width)))); }
@@ -163,9 +163,10 @@ textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px rgba(49,94,251,
 .uniform-select-option { display:block; width:100%; padding:8px 10px; border:0; border-radius:6px; background:white; color:var(--ink); font:inherit; font-size:14px; white-space:normal; text-align:left; cursor:pointer; }
 .uniform-select-option:hover,.uniform-select-option:focus-visible,.uniform-select-option[aria-selected=true] { background:#edf1ff; color:var(--brand-dark); }
 .worksheet-field { min-width:0; }
-.worksheet-field .uniform-select,.worksheet-field input[type=number] { margin-top:5px; }
-.worksheet-field .uniform-select-trigger,.worksheet-field input[type=number] { height:38px; }
+.worksheet-field .uniform-select { margin-top:5px; }
+.worksheet-field .uniform-select-trigger { height:38px; }
 .worksheet-field:nth-child(even) .uniform-select-menu { left:auto; right:0; }
-.full-actions .uniform-select-trigger { min-height:34px; font-size:13px; }
+.uniform-select.opens-up .uniform-select-menu { top:auto; bottom:calc(100% + 5px); }
+.full-actions .uniform-select-trigger,.full-layout .uniform-select-trigger { min-height:34px; font-size:13px; }
 .full-actions .uniform-select-menu { left:auto; right:0; }
-@media (max-width:420px) { .full-actions .uniform-select-trigger { min-height:30px; } }
+@media (max-width:420px) { .full-actions .uniform-select-trigger,.full-layout .uniform-select-trigger { min-height:30px; } }
