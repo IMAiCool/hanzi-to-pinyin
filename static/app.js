@@ -14,6 +14,8 @@ const closeDefinitionBtn = document.querySelector("#closeDefinitionBtn");
 const currentTime = document.querySelector("#currentTime");
 let currentResult = [];
 const definitionCache = new Map();
+let definitionGeneration = 0;
+definitionDialog.addEventListener("close", () => { definitionGeneration++; Worksheet.closeDefinitionStrokes(); });
 
 input.addEventListener("input", () => counter.textContent = `${input.value.length} / 5000`);
 input.addEventListener("keydown", event => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") convert(); });
@@ -109,9 +111,11 @@ function selectLayout(layouts, pinyin) {
 }
 
 async function showDefinition(item, button) {
+  const generation = ++definitionGeneration;
   definitionTitle.textContent=`${item.char}（${item.pinyin}）释义`;
   definitionContent.textContent="正在获取释义…";
   if (!definitionDialog.open) definitionDialog.showModal();
+  Worksheet.showDefinitionStrokes(item.char);
   button.disabled=true;
   try {
     let definitionData=definitionCache.get(item.char);
@@ -122,6 +126,7 @@ async function showDefinition(item, button) {
       definitionData={definitions:data.definitions,layouts:data.layouts || {}};
       definitionCache.set(item.char,definitionData);
     }
+    if (generation !== definitionGeneration || !definitionDialog.open) return;
     definitionContent.replaceChildren();
     const layout=selectLayout(definitionData.layouts,item.pinyin);
     if (layout) {
@@ -140,7 +145,7 @@ async function showDefinition(item, button) {
       });
     }
   } catch (error) {
-    definitionContent.textContent=error.message || "暂时无法获取释义，请稍后重试。";
+    if (generation === definitionGeneration && definitionDialog.open) definitionContent.textContent=error.message || "暂时无法获取释义，请稍后重试。";
   } finally { button.disabled=false; }
 }
 
