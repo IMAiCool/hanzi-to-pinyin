@@ -57,9 +57,28 @@ async function convert() {
   finally { setLoading(false); }
 }
 
+function renderWritingGrids(result) {
+  const cells = document.createDocumentFragment();
+  for (const item of result) {
+    const grid = document.createElement("div"); grid.className = "writing-grid";
+    const guide = document.createElement("div"); guide.className = "pinyin-guide";
+    const reading = document.createElement("span");
+    reading.textContent = item.pinyin === " " ? "空格" : item.pinyin;
+    guide.appendChild(reading);
+    const square = document.createElement("div"); square.className = "hanzi-square";
+    const char = document.createElement("span");
+    char.textContent = ({" ":"␠", "\n":"↵", "\r":"↵", "\t":"⇥"})[item.char] ?? item.char;
+    square.appendChild(char);
+    grid.append(guide, square);
+    cells.appendChild(grid);
+  }
+  fullOutput.replaceChildren(cells);
+  fullOutput.classList.remove("placeholder");
+}
+
 function renderResult(result) {
   currentResult = result;
-  fullOutput.textContent = result.map(item => item.pinyin).join(" "); fullOutput.classList.remove("placeholder");
+  renderWritingGrids(result);
   splitOutput.replaceChildren(); splitOutput.classList.remove("empty-state");
   result.forEach(item => {
     const row=document.createElement("div"); row.className="char-row";

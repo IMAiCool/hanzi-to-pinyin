@@ -18,6 +18,19 @@ textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px rgba(49,94,251,
 .copy-button,.row-copy { padding:7px 12px; color:var(--brand); background:#edf1ff; } button:disabled { cursor:not-allowed; opacity:.5; }
 .message { min-height:20px; margin:10px 0 -6px; color:var(--muted); font-size:14px; }.message.error { color:#c43232; }
 .full-output { min-height:56px; padding:15px; overflow-wrap:anywhere; border-radius:10px; background:#f7f8fb; font-size:19px; line-height:1.55; }.placeholder,.empty-state { color:#98a2b3; }
+.full-output:not(.placeholder) { display:flex; flex-wrap:wrap; align-items:flex-start; gap:12px; }
+.writing-grid { width:min(100%,105px); flex:0 0 auto; color:#182132; background:white; }
+.pinyin-guide,.hanzi-square { position:relative; display:grid; place-items:center; isolation:isolate; }
+.pinyin-guide { height:48px; border-top:1px solid #8c95a5; font:25px/1 "Noto Serif",Georgia,"Times New Roman",serif; }
+.pinyin-guide::before,.pinyin-guide::after,.hanzi-square::before,.hanzi-square::after { position:absolute; content:""; pointer-events:none; z-index:-1; }
+.pinyin-guide::before,.pinyin-guide::after,.hanzi-square::before { inset-inline:0; border-top:1px dashed #a7afbc; }
+.pinyin-guide::before { top:33.333%; }
+.pinyin-guide::after { top:66.667%; }
+.pinyin-guide span { max-width:100%; padding-inline:2px; overflow-wrap:anywhere; text-align:center; }
+.hanzi-square { aspect-ratio:1; border:2px solid #182132; font:normal 59px/1 "KaiTi","Kaiti SC",STKaiti,"Noto Serif CJK SC","Songti SC","SimSun",serif; }
+.hanzi-square::before { top:50%; }
+.hanzi-square::after { inset-block:0; left:50%; border-left:1px dashed #a7afbc; }
+@media (max-width:420px) { .writing-grid{width:min(100%,86px)} .full-output:not(.placeholder){gap:8px} .hanzi-square{font-size:48px} .pinyin-guide{font-size:22px} }
 .split-output { overflow:hidden; border:1px solid var(--line); border-radius:10px; }.split-output.empty-state { padding:18px; border-style:dashed; }
 .char-row { display:grid; grid-template-columns:minmax(54px,.35fr) 1fr auto; align-items:center; gap:18px; min-height:58px; padding:8px 12px; border-bottom:1px solid var(--line); }.char-row:last-child { border-bottom:0; }
 .char { font-size:20px; font-weight:700; }.pinyin { font-size:18px; }

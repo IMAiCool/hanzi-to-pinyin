@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>汉字转带声调拼音</title>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='full-grid-1') }}">
 </head>
 <body>
   <main class="container">
@@ -58,6 +58,6 @@
     </div>
     <div id="definitionContent" class="definition-content"></div>
   </dialog>
-  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js', v='full-grid-1') }}" defer></script>
 </body>
 </html>
