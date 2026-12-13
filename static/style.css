@@ -103,21 +103,39 @@ textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px rgba(49,94,251,
 .worksheet-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
 #printSheet { display:none; }
 @media (max-width:500px) { .full-actions .copy-button{padding:6px 7px;font-size:12px} .worksheet-dialog{padding:16px} }
+.print-preview-dialog { width:min(1120px,calc(100% - 20px)); max-width:none; max-height:calc(100% - 20px); padding:0; overflow:hidden; border:1px solid var(--line); border-radius:16px; color:var(--ink); }
+.print-preview-dialog::backdrop { background:rgba(22,32,51,.48); }
+.print-preview-header { display:flex; align-items:center; justify-content:space-between; margin:0; padding:12px 18px; border-bottom:1px solid var(--line); }
+.print-preview-header h2 { margin:0; font-size:20px; }
+.print-preview-layout { display:grid; grid-template-columns:minmax(0,1fr) 168px; }
+.preview-scroll { min-width:0; height:min(73vh,780px); overflow:auto; scrollbar-gutter:stable; padding:12px; background:#edf0f5; }
+.preview-toolbar { display:flex; flex-direction:column; gap:10px; padding:15px; border-left:1px solid var(--line); }
+.preview-toolbar p { margin:0; color:var(--muted); font-size:13px; }
+.preview-toolbar small { color:var(--muted); font-size:12px; }
+.preview-scroll #printSheet { display:block; width:var(--sheet-width); margin-inline:auto; zoom:var(--preview-scale,1); color:#171717; }
+.preview-scroll .worksheet-page { min-height:var(--sheet-height); margin-bottom:16px; padding:12mm; background:white; box-shadow:0 2px 10px rgba(22,32,51,.14); }
+.worksheet-page-header { margin:0; height:10mm; font:600 12pt/1.2 sans-serif; }
+.worksheet-lines { display:flex; flex-direction:column; gap:2mm; }
+.worksheet-page.vertical .worksheet-lines { flex-direction:row-reverse; justify-content:flex-start; }
+.worksheet-line { display:flex; align-items:flex-start; break-inside:avoid; }
+.worksheet-page.vertical .worksheet-line { flex-direction:column; }
+#printSheet .writing-grid { width:var(--cell); flex:none; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+#printSheet .pinyin-guide { height:calc(var(--cell) * .32); font-size:calc(var(--cell) * .23); }
+#printSheet .hanzi-square { width:var(--cell); height:var(--cell); font-size:calc(var(--cell) * .62); border-width:.25mm; }
+#printSheet .stroke-sample { width:90%; height:90%; fill:#aaaaaa; }
+@media (max-width:640px) {
+  .print-preview-layout { grid-template-columns:minmax(0,1fr); }
+  .preview-toolbar { grid-row:1; flex-flow:row wrap; align-items:center; padding:8px 12px; border-left:0; border-bottom:1px solid var(--line); }
+  .preview-toolbar small { display:none; }
+  .preview-toolbar .button { padding:6px 10px; }
+  .preview-scroll { height:66vh; }
+}
 @media print {
   html,body { margin:0!important; padding:0!important; min-height:0!important; background:white!important; }
   body.worksheet-print > :not(#printSheet) { display:none!important; }
-  body.worksheet-print #printSheet { display:block; color:#171717; }
+  body.worksheet-print > #printSheet { display:block; color:#171717; }
   .worksheet-page { break-after:page; }
   .worksheet-page:last-child { break-after:auto; }
-  .worksheet-page-header { margin:0; height:10mm; font:600 12pt/1.2 sans-serif; }
-  .worksheet-lines { display:flex; flex-direction:column; gap:2mm; }
-  .worksheet-page.vertical .worksheet-lines { flex-direction:row-reverse; justify-content:flex-start; }
-  .worksheet-line { display:flex; align-items:flex-start; break-inside:avoid; }
-  .worksheet-page.vertical .worksheet-line { flex-direction:column; }
-  #printSheet .writing-grid { width:var(--cell); flex:none; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
-  #printSheet .pinyin-guide { height:calc(var(--cell) * .32); font-size:calc(var(--cell) * .23); }
-  #printSheet .hanzi-square { width:var(--cell); height:var(--cell); font-size:calc(var(--cell) * .62); border-width:.25mm; }
-  #printSheet .stroke-sample { width:90%; height:90%; fill:#aaaaaa; }
 }
 
 .definition-stroke-panel { margin:0 0 18px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#f8faff; white-space:normal; }
