@@ -57,23 +57,33 @@ async function convert() {
   finally { setLoading(false); }
 }
 
+function renderWritingGrids(result) {
+  const cells = document.createDocumentFragment();
+  for (const item of result) {
+    const grid = document.createElement("div"); grid.className = "writing-grid";
+    const guide = document.createElement("div"); guide.className = "pinyin-guide";
+    const reading = document.createElement("span");
+    reading.textContent = item.pinyin === " " ? "空格" : item.pinyin;
+    guide.appendChild(reading);
+    const square = document.createElement("div"); square.className = "hanzi-square";
+    const char = document.createElement("span");
+    char.textContent = ({" ":"␠", "\n":"↵", "\r":"↵", "\t":"⇥"})[item.char] ?? item.char;
+    square.appendChild(char);
+    grid.append(guide, square);
+    cells.appendChild(grid);
+  }
+  fullOutput.replaceChildren(cells);
+  fullOutput.classList.remove("placeholder");
+}
+
 function renderResult(result) {
   currentResult = result;
-  fullOutput.textContent = result.map(item => item.pinyin).join(" "); fullOutput.classList.remove("placeholder");
+  renderWritingGrids(result);
   splitOutput.replaceChildren(); splitOutput.classList.remove("empty-state");
-  const cells = document.createDocumentFragment();
   result.forEach(item => {
     const row=document.createElement("div"); row.className="char-row";
-    const writingGrid=document.createElement("div"); writingGrid.className="writing-grid";
-    const py=document.createElement("div"); py.className="pinyin-guide";
-    const reading=document.createElement("span");
-    reading.textContent=item.pinyin === " " ? "空格" : item.pinyin;
-    py.appendChild(reading);
-    const square=document.createElement("div"); square.className="hanzi-square";
-    const char=document.createElement("span");
-    char.textContent=({" ":"␠", "\n":"↵", "\r":"↵", "\t":"⇥"})[item.char] ?? item.char;
-    square.appendChild(char);
-    writingGrid.append(py,square);
+    const char=document.createElement("span"); char.className="char"; char.textContent=item.char === " " ? "␠" : item.char;
+    const py=document.createElement("span"); py.className="pinyin"; py.textContent=item.pinyin === " " ? "空格" : item.pinyin;
     const copyGroup=document.createElement("div"); copyGroup.className="row-copy-group";
     const formats=[
       {label:"字(音)", value:`${item.char}(${item.pinyin})`},
@@ -97,9 +107,8 @@ function renderResult(result) {
       definitionButton.addEventListener("click",()=>showDefinition(item,definitionButton));
       copyGroup.appendChild(definitionButton);
     }
-    row.append(writingGrid,copyGroup); cells.appendChild(row);
+    row.append(char,py,copyGroup); splitOutput.appendChild(row);
   });
-  splitOutput.appendChild(cells);
   copyFullBtn.disabled=copySplitBtn.disabled=result.length === 0;
 }
 
@@ -158,4 +167,4 @@ async function copyText(text, button) { try { await navigator.clipboard.writeTex
 function flash(button) { const old=button.textContent; button.textContent="已复制"; setTimeout(()=>button.textContent=old,1200); }
 function showMessage(text,isError=false) { message.textContent=text; message.classList.toggle("error",isError); }
 function setLoading(value) { convertBtn.disabled=value; convertBtn.textContent=value ? "转换中…" : "转换拼音"; }
-function clearAll() { input.value=""; currentResult=[]; counter.textContent="0 / 5000"; fullOutput.textContent="转换结果会显示在这里"; fullOutput.classList.add("placeholder"); splitOutput.textContent="转换后，每个字上方显示拼音格，下方显示田字格。"; splitOutput.classList.add("empty-state"); copyFullBtn.disabled=copySplitBtn.disabled=true; if(definitionDialog.open)definitionDialog.close(); showMessage(""); input.focus(); }
+function clearAll() { input.value=""; currentResult=[]; counter.textContent="0 / 5000"; fullOutput.textContent="转换结果会显示在这里"; fullOutput.classList.add("placeholder"); splitOutput.textContent="每个字符均提供“字(音)”“拼音”“字+音”三种复制格式。"; splitOutput.classList.add("empty-state"); copyFullBtn.disabled=copySplitBtn.disabled=true; if(definitionDialog.open)definitionDialog.close(); showMessage(""); input.focus(); }
