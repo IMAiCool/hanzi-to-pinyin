@@ -5,6 +5,10 @@ const Worksheet = (() => {
   const full = $("fullPinyin"), gridType = $("gridType"), copy = $("copyGridBtn"), print = $("printGridBtn");
   const dialog = $("printSettings"), form = $("worksheetForm");
   const mode = $("printMode"), direction = $("printDirection"), count = $("printLineSize"), paper = $("printPaper");
+  const fontSize = $("printFontSize"), marginFields = ["Top","Right","Bottom","Left"].map(side => $("printMargin"+side));
+  const selectToggle = $("bulkSelectToggle"), selectionBar = $("bulkActions"), selectedCount = $("bulkCount");
+  const selected = new Set(), masks = new WeakMap();
+  let selecting = false, printStyle;
   const strokes = $("printStrokes"), status = $("printStatus"), submit = $("printSubmit"), cancel = $("printCancel");
   const sheet = $("printSheet");
   const preview = $("printPreview"), previewPages = $("previewPages"), previewPrint = $("previewPrint");
@@ -32,7 +36,7 @@ const Worksheet = (() => {
     if (!requested || !full.clientWidth) return;
     const style = getComputedStyle(full);
     const available = full.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const gap = parseFloat(style.columnGap) || 0;
+    const gap = parseFloat(style.getPropertyValue("--result-gap")) || 0;
     const fit = Math.max(1, Math.floor((available + gap) / (46 + gap)));
     screenColumns = Math.min(requested, fit);
     full.style.setProperty("--result-cols", screenColumns);
@@ -64,8 +68,25 @@ const Worksheet = (() => {
     if (text !== undefined) node.textContent = text;
     return node;
   }
-  function displayChar(value) { return ({" ":"␠","\n":"↵","\r":"↵","\t":"⇥"})[value] ?? value; }
-  function displayPinyin(value) { return value === " " ? "空格" : value; }
+  const isSpace = value => /^[\s\u200B\u2060]$/u.test(value ?? "");
+  const isBreak = value => /^[\r\n\u2028\u2029]$/u.test(value);
+  const pinyinText = item => masks.get(item)?.pinyin ? "" : item.pinyin ?? "";
+  const hanziText = item => masks.get(item)?.hanzi ? "" : item.char ?? "";
+  const blank = {char:" "};
+  function sourceLines(items) {
+    const lines = [[]];
+    for (let i=0; i<items.length; i++) {
+      const item = items[i];
+      if (isBreak(item.char)) {
+        if (item.char === "\r" && items[i+1]?.char === "\n") i++;
+        lines.push([]);
+      } else lines.at(-1).push(item);
+    }
+    return lines;
+  }
+  function wrappedLines(items, cols) {
+    return sourceLines(items).flatMap(line => line.length ? chunks(line, cols) : [[blank]]);
+  }
 
   function strokeGraphic(paths) {
     const ns = "http://www.w3.org/2000/svg";
@@ -85,35 +106,87 @@ const Worksheet = (() => {
   }
 
   function card(item = {}, paths, grid = type) {
-    const tile = element("div", "writing-grid");
+    const space = isSpace(item.char);
+    const tile = element("div", "writing-grid" + (space ? " blank-grid" : ""));
     const guide = element("div", "pinyin-guide");
-    guide.appendChild(element("span", "", displayPinyin(item.pinyin ?? "")));
+    guide.appendChild(element("span", "", pinyinText(item)));
     const square = element("div", "hanzi-square" + (grid === "mi" ? " has-diagonals" : grid === "square" ? " plain-square" : ""));
     if (grid === "mi") {
       const diagonal = element("i", "grid-diagonals");
       diagonal.setAttribute("aria-hidden", "true");
       square.appendChild(diagonal);
     }
-    square.appendChild(paths ? strokeGraphic(paths) : element("span", "", displayChar(item.char ?? "")));
+    square.appendChild(paths ? strokeGraphic(paths) : element("span", "", hanziText(item)));
     tile.append(guide, square);
-    tileModels.set(tile, {item, paths, grid});
+    tileModels.set(tile, {space, pinyin:pinyinText(item), hanzi:hanziText(item), paths, grid});
     return tile;
   }
 
+  const selectable = item => !isSpace(item.char) && Boolean(item.char);
+  function updateSelection() {
+    selectToggle.disabled = !data.some(selectable);
+    selectToggle.setAttribute("aria-pressed", String(selecting));
+    selectionBar.hidden = !selecting;
+    selectedCount.textContent = "已选 " + selected.size + " 项";
+    selectionBar.querySelectorAll("[data-mask]").forEach(button => button.disabled = !selected.size);
+  }
   function render(items) {
+    if (items !== data) { selecting = false; selected.clear(); }
     data = items;
     const fragment = document.createDocumentFragment();
-    for (const item of data) fragment.appendChild(card(item));
+    for (const sourceLine of sourceLines(data)) {
+      const row = element("div", "result-line");
+      for (const item of sourceLine.length ? sourceLine : [blank]) {
+        const tile = card(item);
+        if (selecting && selectable(item)) {
+          const control = element("input", "grid-select-check");
+          control.type = "checkbox";
+          control.checked = selected.has(item);
+          control.setAttribute("aria-label", "选择第 " + item.index + " 项");
+          control.addEventListener("change", () => {
+            if (control.checked) selected.add(item); else selected.delete(item);
+            updateSelection();
+          });
+          const label = element("label", "selectable-grid");
+          label.append(control,tile);
+          row.appendChild(label);
+        } else row.appendChild(tile);
+      }
+      fragment.appendChild(row);
+    }
     full.replaceChildren(fragment);
     full.classList.remove("placeholder");
     copy.disabled = print.disabled = !data.length;
     fitColumns();
+    updateSelection();
   }
   function clear() {
     data = [];
+    selected.clear(); selecting = false;
     copy.disabled = print.disabled = true;
     fitColumns();
+    updateSelection();
   }
+  selectToggle.addEventListener("click", () => {
+    selecting = !selecting;
+    if (!selecting) selected.clear();
+    render(data);
+  });
+  $("bulkAll").addEventListener("click", () => {
+    const candidates = data.filter(selectable);
+    if (selected.size === candidates.length) selected.clear();
+    else candidates.forEach(item => selected.add(item));
+    render(data);
+  });
+  selectionBar.addEventListener("click", event => {
+    const mask = event.target.closest("[data-mask]")?.dataset.mask;
+    if (!mask) return;
+    for (const item of selected) {
+      if (mask === "restore") masks.delete(item);
+      else masks.set(item,{...masks.get(item),[mask]:true});
+    }
+    render(data);
+  });
   function styledSelect(select) {
     const wrap = element("div", "uniform-select");
     const trigger = element("button", "uniform-select-trigger");
@@ -191,7 +264,7 @@ const Worksheet = (() => {
     return sync;
   }
 
-  [gridType, columnsControl, fontControl, mode, direction, paper].forEach(styledSelect);
+  [gridType, columnsControl, fontControl, mode, direction, paper, fontSize].forEach(styledSelect);
   const syncCountSelect = styledSelect(count);
   document.addEventListener("pointerdown", event => { if (activeMenu && !activeMenu.wrap.contains(event.target)) activeMenu.close(); });
   gridType.addEventListener("change", () => {
@@ -202,10 +275,11 @@ const Worksheet = (() => {
   });
 
   function imageBlob(items, grid, columns, fontScale) {
-    const cols = Math.min(columns || 8, items.length);
+    const rows = wrappedLines(items, columns || 8);
+    const cols = rows.reduce((max, row) => Math.max(max,row.length),1);
     const width = 112, height = 150, gap = 8, padding = 9;
     const logicalWidth = cols * (width + gap) - gap + padding * 2;
-    const logicalHeight = Math.ceil(items.length / cols) * (height + gap) - gap + padding * 2;
+    const logicalHeight = rows.length * (height + gap) - gap + padding * 2;
     const scale = Math.min(2, 8192 / Math.max(logicalWidth, logicalHeight), Math.sqrt(15000000 / (logicalWidth * logicalHeight)));
     const canvas = document.createElement("canvas");
     canvas.width = Math.floor(logicalWidth * scale);
@@ -221,9 +295,10 @@ const Worksheet = (() => {
     }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    items.forEach((item, index) => {
-      const x = padding + (width + gap) * (index % cols);
-      const y = padding + (height + gap) * Math.floor(index / cols);
+    rows.forEach((row,r) => row.forEach((item,n) => {
+      if (isSpace(item.char)) return;
+      const x = padding + (width + gap) * n;
+      const y = padding + (height + gap) * r;
       const top = y + 38, centerX = x + width / 2, centerY = top + width / 2;
       const dash = "#a7afbc", edge = "#182132";
       line(x, y, x + width, y, "#8c95a5");
@@ -239,10 +314,10 @@ const Worksheet = (() => {
       ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.setLineDash([]);
       ctx.strokeRect(x, top, width, width);
       ctx.fillStyle = edge; ctx.font = (25 * fontScale) + 'px Georgia, serif';
-      ctx.fillText(displayPinyin(item.pinyin), centerX, y + 19, width - 4);
+      ctx.fillText(pinyinText(item), centerX, y + 19, width - 4);
       ctx.font = (60 * fontScale) + 'px KaiTi, "Kaiti SC", STKaiti, "Noto Serif CJK SC", SimSun, serif';
-      ctx.fillText(displayChar(item.char), centerX, centerY + 2, width - 4);
-    });
+      ctx.fillText(hanziText(item), centerX, centerY + 2, width - 4);
+    }));
     return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("无法生成图片")), "image/png"));
   }
   function saveImage(blob) {
@@ -437,31 +512,42 @@ const Worksheet = (() => {
   }
 
   function printLayout(items, options, paths) {
-    const {vertical, practice, landscape, perLine, withStrokes, grid} = options;
+    const {vertical, practice, landscape, perLine, withStrokes, grid, margins, fontScale} = options;
+    const [top,right,bottom,left] = margins;
     const size = landscape ? [297, 210] : [210, 297];
-    const width = size[0] - 25, height = size[1] - 25;
+    const width = size[0] - left - right, height = size[1] - top - bottom;
     const cell = Math.floor(Math.min(19, (vertical ? height / 1.32 : width) / perLine) * 1000) / 1000;
     const groupSize = vertical ? cell : cell * 1.32;
     const groupsPerPage = Math.max(1, Math.floor(((vertical ? width : height) + 2) / (groupSize + 2)));
-    const lineTotal = practice
-      ? items.reduce((sum, item) => sum + Math.ceil((1 + (paths.get(item.char)?.length ?? 0)) / perLine), 0)
-      : Math.ceil(items.length / perLine);
-    if (Math.ceil(lineTotal / groupsPerPage) > 150) throw new Error("此版式需要超过 150 页。请调大每行格数，或分段打印。");
     const groups = [];
     if (practice) {
-      for (const item of items) {
-        const samples = [card(item, null, grid)];
-        const path = paths.get(item.char) ?? [];
-        for (let i = 1; i <= path.length; i++) samples.push(card({}, path.slice(0, i), grid));
-        for (const line of chunks(samples, perLine)) {
-          while (line.length < perLine) line.push(card({}, null, grid));
-          groups.push(line);
+      for (const line of sourceLines(items)) {
+        if (!line.length) { groups.push([{item:blank}]); continue; }
+        let run = [];
+        const flush = () => {
+          for (const part of chunks(run,perLine)) groups.push(part);
+          run = [];
+        };
+        for (const item of line) {
+          if (!isHan(item.char)) { run.push({item}); continue; }
+          // Keep leading indentation in the first practice row when it fits.
+          if (run.some(model => !isSpace(model.item.char)) || run.length >= perLine) flush();
+          const samples = [...run,{item}];
+          run = [];
+          const path = masks.get(item)?.hanzi ? [] : paths.get(item.char) ?? [];
+          for (let i = 1; i <= path.length; i++) samples.push({paths:path.slice(0,i)});
+          for (const part of chunks(samples, perLine)) {
+            while (part.length < perLine) part.push({});
+            groups.push(part);
+          }
         }
+        flush();
       }
     } else {
-      for (const line of chunks(items, perLine)) groups.push(line.map(item => card(item, null, grid)));
+      for (const line of wrappedLines(items,perLine)) groups.push(line.map(item => ({item})));
     }
-    const missing = withStrokes ? new Set(items.map(item => item.char).filter(char => isHan(char) && !paths.has(char))).size : 0;
+    if (Math.ceil(groups.length / groupsPerPage) > 150) throw new Error("此版式需要超过 150 页。请调大每行格数、缩小边距或分段打印。");
+    const missing = withStrokes ? new Set(items.filter(item => !masks.get(item)?.hanzi).map(item => item.char).filter(char => isHan(char) && !paths.has(char))).size : 0;
     const pages = chunks(groups, groupsPerPage);
     if (vertical) {
       const maxColumns = Math.max(...pages.map(page => page.length));
@@ -470,7 +556,10 @@ const Worksheet = (() => {
       const maxCells = groups.reduce((max, line) => Math.max(max,line.length),0);
       worksheetWidth = maxCells*cell;
     }
+    printStyle = {left,right,top,bottom,fontScale};
     sheet.style.setProperty("--worksheet-width", worksheetWidth + "mm");
+    sheet.style.setProperty("--paper-padding", margins.map(value => value + "mm").join(" "));
+    sheet.style.setProperty("--print-font-scale", fontScale);
     const documentPages = document.createDocumentFragment();
     pages.forEach(page => {
       const wrapper = element("section", "worksheet-page" + (vertical ? " vertical" : ""));
@@ -478,7 +567,7 @@ const Worksheet = (() => {
       const lines = element("div", "worksheet-lines");
       page.forEach(cells => {
         const line = element("div", "worksheet-line");
-        line.append(...cells); lines.appendChild(line);
+        line.append(...cells.map(({item,paths}) => card(item,paths,grid))); lines.appendChild(line);
       });
       wrapper.appendChild(lines); documentPages.appendChild(wrapper);
     });
@@ -497,16 +586,19 @@ const Worksheet = (() => {
     const items = [...data], perLine = Number(count.value);
     if (printJob || !items.length || !Number.isInteger(perLine) || perLine < 1 || perLine > 20) return;
     if (items.length > sheetLimit) { status.textContent = "单次最多打印 1000 格，请分段转换后再打印。"; return; }
+    const margins = marginFields.map(field => field.valueAsNumber), fontScale = Number(fontSize.value)/100;
+    if (margins.some(value => !Number.isFinite(value) || value < 0 || value > 60)) return;
     const options = {vertical:direction.value === "vertical", practice:mode.value === "practice",
-      landscape:paper.value === "landscape", perLine, grid:type,
+      landscape:paper.value === "landscape", perLine, grid:type, margins, fontScale,
       withStrokes:mode.value === "practice" && strokes.checked};
-    if (options.withStrokes && new Set(items.map(item => item.char).filter(isHan)).size > strokeLimit) {
+    const strokeItems = items.filter(item => !masks.get(item)?.hanzi);
+    if (options.withStrokes && new Set(strokeItems.map(item => item.char).filter(isHan)).size > strokeLimit) {
       status.textContent = "笔顺每次最多查询 120 个不同汉字，请分段打印，或取消勾选笔顺。"; return;
     }
     const job = new AbortController();
     printJob = job; submit.disabled = true;
     try {
-      const paths = options.withStrokes ? await loadStrokes(items, job.signal) : new Map();
+      const paths = options.withStrokes ? await loadStrokes(strokeItems, job.signal) : new Map();
       if (job.signal.aborted) return;
       printLayout(items, options, paths);
       if (job.signal.aborted) return;
@@ -532,8 +624,9 @@ const Worksheet = (() => {
   $("previewClose").addEventListener("click", () => preview.close());
   $("previewBack").addEventListener("click", () => { preview.close(); dialog.showModal(); });
 
-  function paintPdfTile(ctx, x, y, cell, model) {
-    const {item, paths, grid} = model;
+  function paintPdfTile(ctx, x, y, cell, model, fontScale) {
+    const {space, pinyin, hanzi, paths, grid} = model;
+    if (space) return;
     const guide = .32 * cell, top = y + guide, cx = x + cell/2, cy = top + cell/2;
     function line(x0,y0,x1,y1,weight,color,dash=[]) {
       ctx.beginPath(); ctx.lineWidth=weight; ctx.strokeStyle=color; ctx.setLineDash(dash);
@@ -553,8 +646,8 @@ const Worksheet = (() => {
     ctx.strokeStyle=dark; ctx.lineWidth=.25; ctx.setLineDash([]);
     ctx.strokeRect(x,top,cell,cell);
     ctx.fillStyle=dark; ctx.textAlign="center"; ctx.textBaseline="middle";
-    ctx.font=(cell*.23)+'px Georgia,serif';
-    ctx.fillText(displayPinyin(item.pinyin ?? ""),cx,y+guide/2,cell-.5);
+    ctx.font=(cell*.23*fontScale)+'px Georgia,serif';
+    ctx.fillText(pinyin,cx,y+guide/2,cell-.5);
     if (paths) {
       const span=cell*.9;
       ctx.save();
@@ -564,8 +657,8 @@ const Worksheet = (() => {
       paths.forEach(path=>ctx.fill(new Path2D(path)));
       ctx.restore();
     } else {
-      ctx.font=(cell*.62)+'px KaiTi,"Kaiti SC",STKaiti,"Noto Serif CJK SC","Songti SC",SimSun,serif';
-      ctx.fillText(displayChar(item.char ?? ""),cx,cy+.12,cell-.5);
+      ctx.font=(cell*.62*fontScale)+'px KaiTi,"Kaiti SC",STKaiti,"Noto Serif CJK SC","Songti SC",SimSun,serif';
+      ctx.fillText(hanzi,cx,cy+.12,cell-.5);
     }
   }
 
@@ -579,7 +672,9 @@ const Worksheet = (() => {
 
   async function makeCleanPdf(report) {
     const pages = snapshotPaper(), wmm = pageWidth, hmm = pageWidth === 210 ? 297 : 210;
-    const margin = (wmm - worksheetWidth) / 2;
+    const {left,right,top,fontScale} = printStyle;
+    const startX = left + (wmm-left-right-worksheetWidth)/2;
+    const endX = startX + worksheetWidth;
     const width=(wmm*72/25.4).toFixed(3), height=(hmm*72/25.4).toFixed(3);
     const dpi=180/25.4, canvas=document.createElement("canvas");
     canvas.width=Math.round(wmm*dpi); canvas.height=Math.round(hmm*dpi);
@@ -608,9 +703,9 @@ const Worksheet = (() => {
       ctx.fillStyle="#fff"; ctx.fillRect(0,0,wmm+.5,hmm+.5);
       const tileHeight = cell * 1.32;
       lines.forEach((line,l)=>line.forEach((model,n)=>{
-        const x = vertical ? wmm-margin-cell-l*(cell+2) : margin+n*cell;
-        const y = 12 + (vertical ? n*tileHeight : l*(tileHeight+2));
-        paintPdfTile(ctx,x,y,cell,model);
+        const x = vertical ? endX-cell-l*(cell+2) : startX+n*cell;
+        const y = top + (vertical ? n*tileHeight : l*(tileHeight+2));
+        paintPdfTile(ctx,x,y,cell,model,fontScale);
       }));
       const jpeg=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("无法生成 PDF 页面")),"image/jpeg",.94));
       const bytes=new Uint8Array(await jpeg.arrayBuffer());

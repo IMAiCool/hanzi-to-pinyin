@@ -21,7 +21,15 @@ input.addEventListener("input", () => counter.textContent = `${input.value.lengt
 input.addEventListener("keydown", event => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") convert(); });
 convertBtn.addEventListener("click", convert);
 clearBtn.addEventListener("click", clearAll);
-copyFullBtn.addEventListener("click", () => copyText(currentResult.map(item => item.pinyin).join(" "), copyFullBtn));
+copyFullBtn.addEventListener("click", () => {
+  let previousWasPinyin = false;
+  const text = currentResult.map(item => {
+    const value = item.pinyin ? (previousWasPinyin ? " " : "") + item.pinyin : item.char;
+    previousWasPinyin = Boolean(item.pinyin);
+    return value;
+  }).join("");
+  copyText(text, copyFullBtn);
+});
 copySplitBtn.addEventListener("click", () => copyText(currentResult.map(item => `${item.char}\t${item.pinyin}`).join("\n"), copySplitBtn));
 closeDefinitionBtn.addEventListener("click", () => definitionDialog.close());
 definitionDialog.addEventListener("click", event => {
@@ -42,15 +50,15 @@ updateCurrentTime();
 setInterval(updateCurrentTime,1000);
 
 async function convert() {
-  const text = input.value.replace(/[\s\u200B\u2060]+/gu, "");
-  if (!text) return showMessage("请先输入汉字。", true);
+  const text = input.value;
+  if (!text.trim()) return showMessage("请先输入汉字或其他有效字符。", true);
   setLoading(true); showMessage("正在转换…");
   try {
     const response = await fetch("/pinyin", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text})});
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "转换失败，请稍后重试。");
     renderResult(data.result);
-    const isSingleHanzi=/^[\u3400-\u9fff\uf900-\ufaff]$/.test(text);
+    const isSingleHanzi=/^\p{Script=Han}$/u.test(text);
     if (isSingleHanzi && data.result.length > 1) {
       showMessage(`该字为多音字，找到 ${data.result.length} 个读音`);
     } else {
@@ -66,14 +74,15 @@ function renderResult(result) {
   splitOutput.replaceChildren(); splitOutput.classList.remove("empty-state");
   result.forEach(item => {
     const row=document.createElement("div"); row.className="char-row";
-    const char=document.createElement("span"); char.className="char"; char.textContent=item.char === " " ? "␠" : item.char;
-    const py=document.createElement("span"); py.className="pinyin"; py.textContent=item.pinyin === " " ? "空格" : item.pinyin;
+    const whitespace = /^[\s\u200B\u2060]$/u.test(item.char);
+    const char=document.createElement("span"); char.className="char"; char.textContent=whitespace ? (/[\r\n\u2028\u2029]/u.test(item.char) ? "换行" : item.char === "\t" ? "制表符" : "空格") : item.char;
+    const py=document.createElement("span"); py.className="pinyin"; py.textContent=item.pinyin;
     const copyGroup=document.createElement("div"); copyGroup.className="row-copy-group";
-    const formats=[
+    const formats=item.pinyin ? [
       {label:"字(音)", value:`${item.char}(${item.pinyin})`},
       {label:"拼音", value:item.pinyin},
       {label:"字+音", value:`${item.char}${item.pinyin}`}
-    ];
+    ] : [{label:"复制原字符",value:item.char}];
     formats.forEach(format => {
       const button=document.createElement("button");
       button.className="row-copy"; button.type="button"; button.textContent=format.label;
@@ -82,7 +91,7 @@ function renderResult(result) {
       button.addEventListener("click",()=>copyText(format.value,button));
       copyGroup.appendChild(button);
     });
-    if (/^[\u3400-\u9fff\uf900-\ufaff]$/.test(item.char)) {
+    if (/^\p{Script=Han}$/u.test(item.char)) {
       const definitionButton=document.createElement("button");
       definitionButton.className="row-copy definition-button";
       definitionButton.type="button";

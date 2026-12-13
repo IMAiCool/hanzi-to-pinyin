@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import jieba,re
+import jieba
 from pypinyin import Style, pinyin
 from get_definition import get_definition
 
@@ -13,16 +13,13 @@ def get_pinyin(text: str) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     index = 1
 
-    tex=re.sub(r'[^\u4e00-\u9fff]', '', text)
-    
-    if len(tex)==1:
-        for index,candidates in enumerate(get_definition(tex).keys(),start=1):
-            result.append(
-                {
-                    "index": index, "char": tex, "pinyin": candidates
-                }
-            )
-        return result
+    if len(text) == 1 and "\u4e00" <= text <= "\u9fff":
+        readings = list(get_definition(text))
+        if readings:
+            return [
+                {"index": number, "char": text, "pinyin": reading}
+                for number, reading in enumerate(readings, start=1)
+            ]
 
     for word in jieba.lcut(text, cut_all=False, HMM=True):
         values = pinyin(
@@ -30,7 +27,7 @@ def get_pinyin(text: str) -> list[dict[str, Any]]:
             style=Style.TONE,
             heteronym=False,
             neutral_tone_with_five=False,
-            errors=lambda value: list(value),
+            errors=lambda value: [""] * len(value),
         )
         if len(values) != len(word):
             raise ValueError(f"词语 {word!r} 的拼音数量与字符数量不一致")

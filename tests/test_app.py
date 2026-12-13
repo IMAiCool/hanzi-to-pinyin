@@ -29,3 +29,31 @@ def test_definition_api():
         "definitions": {"háng": "行列；排行。"},
         "layouts": {"háng": '<div class="xxjs-reading">释义</div>'},
     }
+
+
+def test_preserves_formatting_without_annotating_it():
+    original = "银行 行长，\r\n\n\t　重庆！"
+    with patch("hanzi_to_pinyin.get_definition", side_effect=AssertionError("not a single-character query")):
+        response = app.test_client().post("/pinyin", json={"text": original})
+    assert response.status_code == 200
+    result = response.get_json()["result"]
+    assert "".join(row["char"] for row in result) == original
+    assert [row["index"] for row in result] == list(range(1, len(original) + 1))
+    assert [row["pinyin"] for row in result] == [
+        "yín", "háng", "", "háng", "zhǎng", "", "", "", "", "", "", "chóng", "qìng", ""
+    ]
+
+
+def test_formatted_single_hanzi_does_not_replace_the_source():
+    original = " 行。\n"
+    with patch("hanzi_to_pinyin.get_definition", side_effect=AssertionError("not a single-character query")):
+        response = app.test_client().post("/pinyin", json={"text": original})
+    rows = response.get_json()["result"]
+    assert [row["char"] for row in rows] == list(original)
+    assert rows[1]["pinyin"] and all(not rows[i]["pinyin"] for i in (0, 2, 3))
+
+
+def test_bare_single_hanzi_keeps_multiple_readings():
+    with patch("hanzi_to_pinyin.get_definition", return_value={"háng": "", "xíng": ""}):
+        response = app.test_client().post("/pinyin", json={"text": "行"})
+    assert [row["pinyin"] for row in response.get_json()["result"]] == ["háng", "xíng"]
