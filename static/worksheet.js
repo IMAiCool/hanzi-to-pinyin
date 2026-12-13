@@ -423,7 +423,7 @@ const Worksheet = (() => {
   function printLayout(items, options, paths) {
     const {vertical, practice, landscape, perLine, withStrokes, grid} = options;
     const size = landscape ? [297, 210] : [210, 297];
-    const width = size[0] - 25, height = size[1] - 35;
+    const width = size[0] - 25, height = size[1] - 25;
     const cell = Math.min(19, (vertical ? height / 1.32 : width) / perLine);
     const groupSize = vertical ? cell : cell * 1.32;
     const groupsPerPage = Math.max(1, Math.floor(((vertical ? width : height) + 2) / (groupSize + 2)));
@@ -448,12 +448,9 @@ const Worksheet = (() => {
     const missing = withStrokes ? new Set(items.map(item => item.char).filter(char => isHan(char) && !paths.has(char))).size : 0;
     const pages = chunks(groups, groupsPerPage);
     const documentPages = document.createDocumentFragment();
-    pages.forEach((page, index) => {
+    pages.forEach(page => {
       const wrapper = element("section", "worksheet-page" + (vertical ? " vertical" : ""));
       wrapper.style.setProperty("--cell", cell.toFixed(3) + "mm");
-      const title = "拼音练字纸 · " + (index + 1) + "/" + pages.length +
-        (withStrokes ? " · 笔顺：Hanzi Writer Data" + (missing ? "（" + missing + " 个不同汉字暂无笔顺）" : "") : "");
-      wrapper.appendChild(element("header", "worksheet-page-header", title));
       const lines = element("div", "worksheet-lines");
       page.forEach(cells => {
         const line = element("div", "worksheet-line");
@@ -466,7 +463,10 @@ const Worksheet = (() => {
     sheet.style.setProperty("--sheet-width", size[0] + "mm");
     sheet.style.setProperty("--sheet-height", size[1] + "mm");
     $("previewSummary").textContent = "A4 " + (landscape ? "横向" : "纵向") + " · " + pages.length + " 页 · " + gridLabels[grid];
-    pageStyle.textContent = "@page { size:A4 " + (landscape ? "landscape" : "portrait") + "; margin:12mm; }";
+    const notice = $("previewNotice");
+    notice.hidden = !withStrokes;
+    notice.textContent = withStrokes ? "笔顺数据来自 Hanzi Writer Data" + (missing ? "；" + missing + " 个不同汉字暂无笔顺。" : "。") : "";
+    pageStyle.textContent = "@page { size:A4 " + (landscape ? "landscape" : "portrait") + "; margin:0; }";
   }
 
   form.addEventListener("submit", async event => {
