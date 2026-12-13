@@ -2,16 +2,47 @@
 
 const Worksheet = (() => {
   const $ = id => document.getElementById(id);
-  const full = $("fullPinyin"), gridType = $("gridType"), copy = $("copyGridBtn"), print = $("printGridBtn");
-  const settings = $("gridSettings"), dialog = $("printSettings"), form = $("worksheetForm");
+  const full = $("fullPinyin"), gridToggle = $("gridSettingsBtn"), copy = $("copyGridBtn"), print = $("printGridBtn");
+  const dialog = $("printSettings"), form = $("worksheetForm");
   const mode = $("printMode"), direction = $("printDirection"), count = $("printLineSize"), paper = $("printPaper");
   const strokes = $("printStrokes"), status = $("printStatus"), submit = $("printSubmit"), cancel = $("printCancel");
   const sheet = $("printSheet"), pageStyle = $("worksheetPageStyle");
+  const preview = $("printPreview"), previewPages = $("previewPages"), previewPrint = $("previewPrint");
+  const columnsControl = $("fullColumns"), fontControl = $("fullFontSize");
   const sheetLimit = 1000, imageLimit = 400, strokeLimit = 120;
   const sampleData = new Map();
-  let data = [], type = "tian", printJob;
+  let data = [], type = "tian", printJob, pageWidth = 210;
   try { if (localStorage.getItem("pinyin.gridType") === "mi") type = "mi"; } catch {}
-  gridType.value = type;
+  const gridLabel = () => type === "mi" ? "米字格" : "田字格";
+  function showGridType() {
+    gridToggle.textContent = gridLabel() + " ↔";
+    gridToggle.setAttribute("aria-label", "切换格型，当前为" + gridLabel());
+    gridToggle.title = "点击切换为" + (type === "mi" ? "田字格" : "米字格");
+  }
+  showGridType();
+  try {
+    const savedColumns = Number(localStorage.getItem("pinyin.fullColumns"));
+    if (Number.isInteger(savedColumns) && savedColumns >= 1 && savedColumns <= 20) columnsControl.value = String(savedColumns);
+    const savedFont = localStorage.getItem("pinyin.fullFontSize");
+    if (["75","100","125","140"].includes(savedFont)) fontControl.value = savedFont;
+  } catch {}
+  function applyScreenLayout() {
+    const columns = Number(columnsControl.value);
+    const scale = Number(fontControl.value) / 100;
+    full.style.setProperty("--grid-font-scale", scale);
+    full.classList.toggle("fixed-grid-columns", Boolean(columns));
+    if (columns) {
+      full.style.setProperty("--result-cols", columns);
+      full.style.setProperty("--result-col-width", "calc(" + (100/columns) + "% - var(--result-gap) * " + ((columns-1)/columns) + ")");
+    }
+    try {
+      localStorage.setItem("pinyin.fullColumns", columnsControl.value);
+      localStorage.setItem("pinyin.fullFontSize", fontControl.value);
+    } catch {}
+  }
+  columnsControl.addEventListener("change", applyScreenLayout);
+  fontControl.addEventListener("change", applyScreenLayout);
+  applyScreenLayout();
 
   function element(tag, cls, text) {
     const node = document.createElement(tag);
@@ -66,15 +97,15 @@ const Worksheet = (() => {
     data = [];
     copy.disabled = print.disabled = true;
   }
-  $("gridSettingsBtn").addEventListener("click", () => settings.showModal());
-  gridType.addEventListener("change", () => {
-    type = gridType.value === "mi" ? "mi" : "tian";
+  gridToggle.addEventListener("click", () => {
+    type = type === "mi" ? "tian" : "mi";
+    showGridType();
     try { localStorage.setItem("pinyin.gridType", type); } catch {}
     if (data.length) render(data);
   });
 
-  function imageBlob(items, grid) {
-    const cols = Math.min(8, items.length);
+  function imageBlob(items, grid, columns, fontScale) {
+    const cols = Math.min(columns || 8, items.length);
     const width = 112, height = 150, gap = 8, padding = 9;
     const logicalWidth = cols * (width + gap) - gap + padding * 2;
     const logicalHeight = Math.ceil(items.length / cols) * (height + gap) - gap + padding * 2;
@@ -108,9 +139,9 @@ const Worksheet = (() => {
       }
       ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.setLineDash([]);
       ctx.strokeRect(x, top, width, width);
-      ctx.fillStyle = edge; ctx.font = '25px Georgia, serif';
+      ctx.fillStyle = edge; ctx.font = (25 * fontScale) + 'px Georgia, serif';
       ctx.fillText(displayPinyin(item.pinyin), centerX, y + 19, width - 4);
-      ctx.font = '60px KaiTi, "Kaiti SC", STKaiti, "Noto Serif CJK SC", SimSun, serif';
+      ctx.font = (60 * fontScale) + 'px KaiTi, "Kaiti SC", STKaiti, "Noto Serif CJK SC", SimSun, serif';
       ctx.fillText(displayChar(item.char), centerX, centerY + 2, width - 4);
     });
     return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("无法生成图片")), "image/png"));
@@ -127,7 +158,7 @@ const Worksheet = (() => {
     if (data.length > imageLimit) return showMessage("复制图片每次最多 400 格，可以分段复制，或直接打印。", true);
     let png;
     try {
-      png = imageBlob(data, type);
+      png = imageBlob(data, type, Number(columnsControl.value), Number(fontControl.value) / 100);
       if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error("clipboard unsupported");
       await navigator.clipboard.write([new ClipboardItem({"image/png": png})]);
       showMessage("已复制格子图片。");
@@ -347,6 +378,10 @@ const Worksheet = (() => {
       wrapper.appendChild(lines); documentPages.appendChild(wrapper);
     });
     sheet.replaceChildren(documentPages);
+    pageWidth = size[0];
+    sheet.style.setProperty("--sheet-width", size[0] + "mm");
+    sheet.style.setProperty("--sheet-height", size[1] + "mm");
+    $("previewSummary").textContent = "A4 " + (landscape ? "横向" : "纵向") + " · " + pages.length + " 页 · " + (grid === "mi" ? "米字格" : "田字格");
     pageStyle.textContent = "@page { size:A4 " + (landscape ? "landscape" : "portrait") + "; margin:12mm; }";
   }
 
@@ -367,11 +402,11 @@ const Worksheet = (() => {
       const paths = options.withStrokes ? await loadStrokes(items, job.signal) : new Map();
       if (job.signal.aborted) return;
       printLayout(items, options, paths);
-      document.body.classList.add("worksheet-print");
-      if (document.fonts?.ready) await document.fonts.ready;
-      if (job.signal.aborted) { document.body.classList.remove("worksheet-print"); sheet.replaceChildren(); return; }
+      if (job.signal.aborted) return;
       dialog.close();
-      window.print();
+      preview.showModal();
+      previewPages.scrollTop = 0;
+      fitPreview();
     } catch (error) {
       status.textContent = error.message || "无法准备打印内容。";
       document.body.classList.remove("worksheet-print");
@@ -379,9 +414,37 @@ const Worksheet = (() => {
       printJob = null; submit.disabled = false;
     }
   });
-  window.addEventListener("afterprint", () => {
+  function fitPreview() {
+    if (!preview.open) return;
+    const fullWidth = pageWidth * 96 / 25.4;
+    sheet.style.setProperty("--preview-scale", Math.min(1, Math.max(.2, (previewPages.clientWidth - 28) / fullWidth)));
+  }
+  if (window.ResizeObserver) new ResizeObserver(fitPreview).observe(previewPages);
+  window.addEventListener("resize", fitPreview);
+  $("previewClose").addEventListener("click", () => preview.close());
+  $("previewBack").addEventListener("click", () => { preview.close(); dialog.showModal(); });
+
+  function restorePreview() {
     document.body.classList.remove("worksheet-print");
-    sheet.replaceChildren();
+    if (sheet.parentNode !== previewPages) previewPages.appendChild(sheet);
+    previewPrint.disabled = false;
+  }
+  previewPrint.addEventListener("click", async () => {
+    if (!preview.open || !sheet.childElementCount) return;
+    previewPrint.disabled = true;
+    try {
+      if (document.fonts?.ready) await document.fonts.ready;
+      if (!preview.open) return;
+      document.body.appendChild(sheet);
+      document.body.classList.add("worksheet-print");
+      window.print();
+    } catch {
+      restorePreview();
+      showMessage("无法打开打印窗口，请检查浏览器设置。", true);
+    } finally {
+      if (!document.body.classList.contains("worksheet-print")) previewPrint.disabled = false;
+    }
   });
+  window.addEventListener("afterprint", restorePreview);
   return {render, clear, showDefinitionStrokes, closeDefinitionStrokes};
 })();

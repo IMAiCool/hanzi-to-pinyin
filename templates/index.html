@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>汉字转带声调拼音</title>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='print-stroke-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='print-layout-4') }}">
 </head>
 <body>
   <main class="container">
@@ -32,11 +32,17 @@
       <div class="section-title">
         <h2>完整拼音</h2>
         <div class="full-actions">
-          <button id="gridSettingsBtn" class="copy-button" type="button">设置</button>
+          <button id="gridSettingsBtn" class="copy-button" type="button" aria-label="切换格型，当前为田字格">田字格 ↔</button>
           <button id="copyFullBtn" class="copy-button" type="button" disabled>复制拼音</button>
           <button id="copyGridBtn" class="copy-button" type="button" disabled>复制格子</button>
           <button id="printGridBtn" class="copy-button" type="button" disabled>打印</button>
         </div>
+      </div>
+      <div class="full-layout" aria-label="完整拼音排版">
+        <label for="fullColumns">每行字数</label>
+        <select id="fullColumns"><option value="auto">自动</option>{% for n in range(1, 21) %}<option value="{{ n }}">{{ n }} 字</option>{% endfor %}</select>
+        <label for="fullFontSize">字号</label>
+        <select id="fullFontSize"><option value="75">小</option><option value="100" selected>标准</option><option value="125">大</option><option value="140">特大</option></select>
       </div>
       <div id="fullPinyin" class="full-output placeholder">转换结果会显示在这里</div>
     </section>
@@ -72,14 +78,6 @@
       <div id="definitionContent"></div>
     </div>
   </dialog>
-  <dialog id="gridSettings" class="worksheet-dialog" aria-labelledby="gridSettingsTitle">
-    <form method="dialog">
-      <h2 id="gridSettingsTitle">拼音格设置</h2>
-      <label for="gridType">格型</label>
-      <select id="gridType"><option value="tian">田字格</option><option value="mi">米字格</option></select>
-      <div class="worksheet-actions"><button class="button primary" value="done">完成</button></div>
-    </form>
-  </dialog>
   <dialog id="printSettings" class="worksheet-dialog" aria-labelledby="printSettingsTitle">
     <form id="worksheetForm">
       <h2 id="printSettingsTitle">打印练字纸</h2>
@@ -94,13 +92,26 @@
       <p id="printStatus" class="worksheet-hint" aria-live="polite"></p>
       <div class="worksheet-actions">
         <button id="printCancel" class="button secondary" type="button">取消</button>
-        <button id="printSubmit" class="button primary" type="submit">生成并打印</button>
+        <button id="printSubmit" class="button primary" type="submit">生成预览</button>
       </div>
     </form>
   </dialog>
-  <div id="printSheet" aria-hidden="true"></div>
+  <dialog id="printPreview" class="print-preview-dialog" aria-labelledby="printPreviewTitle">
+    <header class="print-preview-header"><h2 id="printPreviewTitle">打印预览</h2><button id="previewClose" class="dialog-close" type="button" aria-label="关闭打印预览">×</button></header>
+    <div class="print-preview-layout">
+      <div id="previewPages" class="preview-scroll" tabindex="0" aria-label="练字纸预览">
+        <div id="printSheet"></div>
+      </div>
+      <aside class="preview-toolbar">
+        <p id="previewSummary" aria-live="polite"></p>
+        <button id="previewPrint" class="button primary" type="button">打印</button>
+        <button id="previewBack" class="button secondary" type="button">返回设置</button>
+        <small>也可在打印窗口中保存为 PDF。</small>
+      </aside>
+    </div>
+  </dialog>
   <style id="worksheetPageStyle"></style>
-  <script src="{{ url_for('static', filename='worksheet.js', v='print-stroke-2') }}" defer></script>
-  <script src="{{ url_for('static', filename='app.js', v='print-stroke-2') }}" defer></script>
+  <script src="{{ url_for('static', filename='worksheet.js', v='print-layout-4') }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js', v='print-layout-4') }}" defer></script>
 </body>
 </html>
