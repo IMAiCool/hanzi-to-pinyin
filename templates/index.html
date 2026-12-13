@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>汉字转带声调拼音</title>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='square-clean-print-6') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='square-pdf-7') }}">
 </head>
 <body>
   <main class="container">
@@ -106,14 +106,15 @@
       <aside class="preview-toolbar">
         <p id="previewSummary" aria-live="polite"></p>
         <p id="previewNotice" hidden></p>
-        <button id="previewPrint" class="button primary" type="button">打印</button>
+        <button id="previewPrint" class="button primary" type="button">打开 PDF 打印</button>
+        <button id="previewDownload" class="button secondary" type="button">下载 PDF</button>
         <button id="previewBack" class="button secondary" type="button">返回设置</button>
-        <small>也可在打印窗口中保存为 PDF。</small>
+        <small>PDF 只含练习内容，不附网址或页码。</small>
+        <p id="pdfStatus" aria-live="polite"></p>
       </aside>
     </div>
   </dialog>
-  <style id="worksheetPageStyle"></style>
-  <script src="{{ url_for('static', filename='worksheet.js', v='square-clean-print-6') }}" defer></script>
-  <script src="{{ url_for('static', filename='app.js', v='square-clean-print-6') }}" defer></script>
+  <script src="{{ url_for('static', filename='worksheet.js', v='square-pdf-7') }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js', v='square-pdf-7') }}" defer></script>
 </body>
 </html>
