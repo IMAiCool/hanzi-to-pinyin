@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>汉字转带声调拼音</title>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='print-layout-4') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='square-menu-5') }}">
 </head>
 <body>
   <main class="container">
@@ -32,7 +32,7 @@
       <div class="section-title">
         <h2>完整拼音</h2>
         <div class="full-actions">
-          <button id="gridSettingsBtn" class="copy-button" type="button" aria-label="切换格型，当前为田字格">田字格 ↔</button>
+          <select id="gridType" aria-label="格型"><option value="tian">田字格</option><option value="mi">米字格</option><option value="square">方格</option></select>
           <button id="copyFullBtn" class="copy-button" type="button" disabled>复制拼音</button>
           <button id="copyGridBtn" class="copy-button" type="button" disabled>复制格子</button>
           <button id="printGridBtn" class="copy-button" type="button" disabled>打印</button>
@@ -43,6 +43,7 @@
         <select id="fullColumns"><option value="auto">自动</option>{% for n in range(1, 21) %}<option value="{{ n }}">{{ n }} 字</option>{% endfor %}</select>
         <label for="fullFontSize">字号</label>
         <select id="fullFontSize"><option value="75">小</option><option value="100" selected>标准</option><option value="125">大</option><option value="140">特大</option></select>
+        <small id="fullColumnsHint" class="full-columns-hint" aria-live="polite" hidden></small>
       </div>
       <div id="fullPinyin" class="full-output placeholder">转换结果会显示在这里</div>
     </section>
@@ -82,10 +83,10 @@
     <form id="worksheetForm">
       <h2 id="printSettingsTitle">打印练字纸</h2>
       <div class="worksheet-fields">
-        <label>排版方式 <select id="printMode"><option value="flow">连续排版</option><option value="practice">每个字一行／列</option></select></label>
-        <label>文字方向 <select id="printDirection"><option value="horizontal">横排：从左到右</option><option value="vertical">竖排：从右列开始</option></select></label>
-        <label><span id="printLineLabel">每行字数</span> <input id="printLineSize" type="number" min="1" max="20" step="1" value="8" required></label>
-        <label>纸张 <select id="printPaper"><option value="portrait">A4 纵向</option><option value="landscape">A4 横向</option></select></label>
+        <div class="worksheet-field"><label for="printMode">排版方式</label><select id="printMode"><option value="flow">连续排版</option><option value="practice">每个字一行／列</option></select></div>
+        <div class="worksheet-field"><label for="printDirection">文字方向</label><select id="printDirection"><option value="horizontal">横排：从左到右</option><option value="vertical">竖排：从右列开始</option></select></div>
+        <div class="worksheet-field"><label id="printLineLabel" for="printLineSize">每行字数</label><input id="printLineSize" type="number" min="1" max="20" step="1" value="8" required></div>
+        <div class="worksheet-field"><label for="printPaper">纸张</label><select id="printPaper"><option value="portrait">A4 纵向</option><option value="landscape">A4 横向</option></select></div>
       </div>
       <label id="strokeOption" class="stroke-option" hidden><input id="printStrokes" type="checkbox"> 逐笔示范（笔顺）</label>
       <p id="printHint" class="worksheet-hint">打印时使用当前格型，支持保存为 PDF。</p>
@@ -111,7 +112,7 @@
     </div>
   </dialog>
   <style id="worksheetPageStyle"></style>
-  <script src="{{ url_for('static', filename='worksheet.js', v='print-layout-4') }}" defer></script>
-  <script src="{{ url_for('static', filename='app.js', v='print-layout-4') }}" defer></script>
+  <script src="{{ url_for('static', filename='worksheet.js', v='square-menu-5') }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js', v='square-menu-5') }}" defer></script>
 </body>
 </html>
