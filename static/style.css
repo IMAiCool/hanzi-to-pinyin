@@ -187,3 +187,9 @@ textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px rgba(49,94,251,
 .print-margins legend { padding:0 5px; font-size:14px; font-weight:600; }
 .margin-fields { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
 .margin-fields input { display:block; width:100%; min-height:36px; margin-top:4px; padding:5px; color:var(--ink); border:1px solid #cfd6e4; border-radius:9px; background:white; font:inherit; }
+
+.icon-sprite { position:absolute; width:0; height:0; overflow:hidden; pointer-events:none; }
+.full-actions .icon-control { display:inline-flex; align-items:center; justify-content:center; inline-size:42px; block-size:40px; min-height:40px; flex:none; padding:0; border-radius:10px; }
+.tool-icon-svg { width:21px; height:21px; pointer-events:none; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+.full-actions .icon-control:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+@media (max-width:420px) { .full-actions { gap:4px; } .full-actions .icon-control { inline-size:35px; block-size:36px; min-height:36px; } .tool-icon-svg { width:19px; height:19px; } }

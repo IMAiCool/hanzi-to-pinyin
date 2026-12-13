@@ -5,9 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>汉字转带声调拼音</title>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='original-layout-12') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='toolbar-svg-13') }}">
 </head>
 <body>
+  <svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="tool-select" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><path d="m14 17.5 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="tool-copy-pinyin" viewBox="0 0 24 24"><path d="M15 3H5a2 2 0 0 0-2 2v11"/><rect x="7" y="7" width="14" height="14" rx="2"/><path d="m10 17.5 3-6 3 6m-4.8-1.7h3.6m1.7-3.7 1.6-1.4"/></symbol>
+    <symbol id="tool-copy-grid" viewBox="0 0 24 24"><path d="M15 3H5a2 2 0 0 0-2 2v11"/><rect x="7" y="7" width="14" height="14" rx="2"/><path d="M14 7.5v13m-6.5-6.5h13"/></symbol>
+    <symbol id="tool-print" viewBox="0 0 24 24"><path d="M7 8V3.5h10V8M7 17H5a2 2 0 0 1-2-2v-4.5A2.5 2.5 0 0 1 5.5 8h13a2.5 2.5 0 0 1 2.5 2.5V15a2 2 0 0 1-2 2h-2m.5-5.5h.5"/><path d="M7 14h10v7H7z"/></symbol>
+    <symbol id="tool-done" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  </svg>
+  {% macro toolbar_icon(name) -%}<svg class="tool-icon-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#tool-{{ name }}"/></svg>{%- endmacro %}
   <main class="container">
     <header>
       <p class="eyebrow">PINYIN TOOL</p>
@@ -33,12 +41,10 @@
         <h2>完整拼音</h2>
         <div class="full-actions">
           <select id="gridType" aria-label="格型"><option value="tian">田字格</option><option value="mi">米字格</option><option value="square">方格</option></select>
-          <button id="bulkSelectToggle" class="copy-button bulk-toggle" type="button" aria-label="批量选择格子" aria-pressed="false" aria-controls="bulkActions" title="批量选择格子" disabled>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><path d="m14 17.5 2.5 2.5 4.5-5"/></svg>
-          </button>
-          <button id="copyFullBtn" class="copy-button" type="button" disabled>复制拼音</button>
-          <button id="copyGridBtn" class="copy-button" type="button" disabled>复制格子</button>
-          <button id="printGridBtn" class="copy-button" type="button" disabled>打印</button>
+          <button id="bulkSelectToggle" class="copy-button bulk-toggle icon-control" type="button" aria-label="批量选择格子" aria-pressed="false" aria-controls="bulkActions" title="批量选择格子" disabled>{{ toolbar_icon('select') }}</button>
+          <button id="copyFullBtn" class="copy-button icon-control" type="button" aria-label="复制拼音" title="复制拼音" disabled>{{ toolbar_icon('copy-pinyin') }}</button>
+          <button id="copyGridBtn" class="copy-button icon-control" type="button" aria-label="复制格子" title="复制格子" disabled>{{ toolbar_icon('copy-grid') }}</button>
+          <button id="printGridBtn" class="copy-button icon-control" type="button" aria-label="打印" title="打印" disabled>{{ toolbar_icon('print') }}</button>
         </div>
       </div>
       <div class="full-layout" aria-label="完整拼音排版">
@@ -133,7 +139,7 @@
       </aside>
     </div>
   </dialog>
-  <script src="{{ url_for('static', filename='worksheet.js', v='original-layout-12') }}" defer></script>
-  <script src="{{ url_for('static', filename='app.js', v='original-layout-12') }}" defer></script>
+  <script src="{{ url_for('static', filename='worksheet.js', v='toolbar-svg-13') }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js', v='toolbar-svg-13') }}" defer></script>
 </body>
 </html>

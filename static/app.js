@@ -160,7 +160,23 @@ async function showDefinition(item, button) {
 }
 
 async function copyText(text, button) { try { await navigator.clipboard.writeText(text); flash(button); } catch { showMessage("复制失败，请检查剪贴板权限。",true); } }
-function flash(button) { const old=button.textContent; button.textContent="已复制"; setTimeout(()=>button.textContent=old,1200); }
+const copyFlashes = new WeakMap();
+function flash(button) {
+  const active = copyFlashes.get(button);
+  if (active) { clearTimeout(active.timer); active.restore(); }
+  const icon = button.querySelector(".tool-icon-svg use");
+  const original = icon ? icon.getAttribute("href") : button.textContent;
+  if (icon) {
+    icon.setAttribute("href","#tool-done");
+    showMessage("已复制拼音。");
+  } else button.textContent = "已复制";
+  const restore = () => {
+    if (icon) icon.setAttribute("href",original);
+    else button.textContent = original;
+    copyFlashes.delete(button);
+  };
+  copyFlashes.set(button,{restore,timer:setTimeout(restore,1200)});
+}
 function showMessage(text,isError=false) { message.textContent=text; message.classList.toggle("error",isError); }
 function setLoading(value) { convertBtn.disabled=value; convertBtn.textContent=value ? "转换中…" : "转换拼音"; }
 function clearAll() { input.value=""; currentResult=[]; counter.textContent="0 / 5000"; fullOutput.textContent="转换结果会显示在这里"; fullOutput.classList.add("placeholder"); splitOutput.textContent="每个字符均提供“字(音)”“拼音”“字+音”三种复制格式。"; splitOutput.classList.add("empty-state"); copyFullBtn.disabled=copySplitBtn.disabled=true; Worksheet.clear(); if(definitionDialog.open)definitionDialog.close(); showMessage(""); input.focus(); }
