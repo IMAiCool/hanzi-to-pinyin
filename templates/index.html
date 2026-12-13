@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>汉字转带声调拼音</title>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='print-preview-3') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='print-layout-4') }}">
 </head>
 <body>
   <main class="container">
@@ -37,6 +37,12 @@
           <button id="copyGridBtn" class="copy-button" type="button" disabled>复制格子</button>
           <button id="printGridBtn" class="copy-button" type="button" disabled>打印</button>
         </div>
+      </div>
+      <div class="full-layout" aria-label="完整拼音排版">
+        <label for="fullColumns">每行字数</label>
+        <select id="fullColumns"><option value="auto">自动</option>{% for n in range(1, 21) %}<option value="{{ n }}">{{ n }} 字</option>{% endfor %}</select>
+        <label for="fullFontSize">字号</label>
+        <select id="fullFontSize"><option value="75">小</option><option value="100" selected>标准</option><option value="125">大</option><option value="140">特大</option></select>
       </div>
       <div id="fullPinyin" class="full-output placeholder">转换结果会显示在这里</div>
     </section>
@@ -105,7 +111,7 @@
     </div>
   </dialog>
   <style id="worksheetPageStyle"></style>
-  <script src="{{ url_for('static', filename='worksheet.js', v='print-preview-3') }}" defer></script>
-  <script src="{{ url_for('static', filename='app.js', v='print-preview-3') }}" defer></script>
+  <script src="{{ url_for('static', filename='worksheet.js', v='print-layout-4') }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js', v='print-layout-4') }}" defer></script>
 </body>
 </html>
