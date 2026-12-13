@@ -2,7 +2,7 @@
 
 const Worksheet = (() => {
   const $ = id => document.getElementById(id);
-  const full = $("fullPinyin"), gridToggle = $("gridSettingsBtn"), copy = $("copyGridBtn"), print = $("printGridBtn");
+  const full = $("fullPinyin"), gridType = $("gridType"), copy = $("copyGridBtn"), print = $("printGridBtn");
   const dialog = $("printSettings"), form = $("worksheetForm");
   const mode = $("printMode"), direction = $("printDirection"), count = $("printLineSize"), paper = $("printPaper");
   const strokes = $("printStrokes"), status = $("printStatus"), submit = $("printSubmit"), cancel = $("printCancel");
@@ -11,30 +11,42 @@ const Worksheet = (() => {
   const columnsControl = $("fullColumns"), fontControl = $("fullFontSize");
   const sheetLimit = 1000, imageLimit = 400, strokeLimit = 120;
   const sampleData = new Map();
-  let data = [], type = "tian", printJob, pageWidth = 210;
-  try { if (localStorage.getItem("pinyin.gridType") === "mi") type = "mi"; } catch {}
-  const gridLabel = () => type === "mi" ? "米字格" : "田字格";
-  function showGridType() {
-    gridToggle.textContent = gridLabel() + " ↔";
-    gridToggle.setAttribute("aria-label", "切换格型，当前为" + gridLabel());
-    gridToggle.title = "点击切换为" + (type === "mi" ? "田字格" : "米字格");
-  }
-  showGridType();
+  const gridLabels = {tian:"田字格", mi:"米字格", square:"方格"};
+  let data = [], type = "tian", printJob, pageWidth = 210, screenColumns = 0, activeMenu;
   try {
+    const savedGrid = localStorage.getItem("pinyin.gridType");
+    if (Object.hasOwn(gridLabels, savedGrid)) type = savedGrid;
     const savedColumns = Number(localStorage.getItem("pinyin.fullColumns"));
     if (Number.isInteger(savedColumns) && savedColumns >= 1 && savedColumns <= 20) columnsControl.value = String(savedColumns);
     const savedFont = localStorage.getItem("pinyin.fullFontSize");
     if (["75","100","125","140"].includes(savedFont)) fontControl.value = savedFont;
   } catch {}
-  function applyScreenLayout() {
-    const columns = Number(columnsControl.value);
-    const scale = Number(fontControl.value) / 100;
-    full.style.setProperty("--grid-font-scale", scale);
-    full.classList.toggle("fixed-grid-columns", Boolean(columns));
-    if (columns) {
-      full.style.setProperty("--result-cols", columns);
-      full.style.setProperty("--result-col-width", "calc(" + (100/columns) + "% - var(--result-gap) * " + ((columns-1)/columns) + ")");
+  gridType.value = type;
+
+  function fitColumns() {
+    const requested = Number(columnsControl.value);
+    const hint = $("fullColumnsHint");
+    full.classList.toggle("fixed-grid-columns", Boolean(requested));
+    hint.hidden = true;
+    screenColumns = 0;
+    if (!requested || !full.clientWidth) return;
+    const style = getComputedStyle(full);
+    const available = full.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const gap = parseFloat(style.columnGap) || 0;
+    const fit = Math.max(1, Math.floor((available + gap) / (46 + gap)));
+    screenColumns = Math.min(requested, fit);
+    full.style.setProperty("--result-cols", screenColumns);
+    full.style.setProperty("--result-col-width", "calc(" + (100/screenColumns) + "% - var(--result-gap) * " + ((screenColumns-1)/screenColumns) + ")");
+    if (data.length && screenColumns < requested) {
+      const notice = "当前宽度每行最多显示 " + screenColumns + " 字";
+      if (hint.textContent !== notice) hint.textContent = notice;
+      hint.hidden = false;
     }
+  }
+
+  function applyScreenLayout() {
+    full.style.setProperty("--grid-font-scale", Number(fontControl.value) / 100);
+    fitColumns();
     try {
       localStorage.setItem("pinyin.fullColumns", columnsControl.value);
       localStorage.setItem("pinyin.fullFontSize", fontControl.value);
@@ -42,6 +54,8 @@ const Worksheet = (() => {
   }
   columnsControl.addEventListener("change", applyScreenLayout);
   fontControl.addEventListener("change", applyScreenLayout);
+  if (window.ResizeObserver) new ResizeObserver(fitColumns).observe(full);
+  window.addEventListener("resize", fitColumns);
   applyScreenLayout();
 
   function element(tag, cls, text) {
@@ -74,7 +88,7 @@ const Worksheet = (() => {
     const tile = element("div", "writing-grid");
     const guide = element("div", "pinyin-guide");
     guide.appendChild(element("span", "", displayPinyin(item.pinyin ?? "")));
-    const square = element("div", "hanzi-square" + (grid === "mi" ? " has-diagonals" : ""));
+    const square = element("div", "hanzi-square" + (grid === "mi" ? " has-diagonals" : grid === "square" ? " plain-square" : ""));
     if (grid === "mi") {
       const diagonal = element("i", "grid-diagonals");
       diagonal.setAttribute("aria-hidden", "true");
@@ -92,14 +106,82 @@ const Worksheet = (() => {
     full.replaceChildren(fragment);
     full.classList.remove("placeholder");
     copy.disabled = print.disabled = !data.length;
+    fitColumns();
   }
   function clear() {
     data = [];
     copy.disabled = print.disabled = true;
+    fitColumns();
   }
-  gridToggle.addEventListener("click", () => {
-    type = type === "mi" ? "tian" : "mi";
-    showGridType();
+  function styledSelect(select) {
+    const wrap = element("div", "uniform-select");
+    const trigger = element("button", "uniform-select-trigger");
+    const list = element("div", "uniform-select-menu");
+    const label = select.getAttribute("aria-label") || select.labels?.[0]?.textContent || "";
+    list.id = select.id + "-menu";
+    list.hidden = true;
+    list.setAttribute("role","listbox");
+    list.setAttribute("aria-label",label);
+    trigger.type = "button";
+    trigger.setAttribute("aria-haspopup","listbox");
+    trigger.setAttribute("aria-controls",list.id);
+    trigger.setAttribute("aria-expanded","false");
+    select.after(wrap);
+    wrap.append(select,trigger,list);
+    select.hidden = true;
+    const options = Array.from(select.options, option => {
+      const item = element("button", "uniform-select-option", option.textContent);
+      item.type = "button";
+      item.tabIndex = -1;
+      item.setAttribute("role","option");
+      list.appendChild(item);
+      item.addEventListener("click", () => {
+        select.value = option.value;
+        select.dispatchEvent(new Event("change",{bubbles:true}));
+        close(true);
+      });
+      return item;
+    });
+    function sync() {
+      const summary = select.selectedOptions[0]?.textContent || "";
+      trigger.textContent = summary;
+      trigger.setAttribute("aria-label",label + "：" + summary);
+      options.forEach((item, index) => item.setAttribute("aria-selected", String(index === select.selectedIndex)));
+    }
+    function close(focus = false) {
+      list.hidden = true;
+      trigger.setAttribute("aria-expanded","false");
+      if (activeMenu?.wrap === wrap) activeMenu = null;
+      if (focus) trigger.focus();
+    }
+    function open() {
+      activeMenu?.close();
+      activeMenu = {wrap, close};
+      list.hidden = false;
+      trigger.setAttribute("aria-expanded","true");
+      options[Math.max(0,select.selectedIndex)]?.focus({preventScroll:true});
+    }
+    trigger.addEventListener("click", () => list.hidden ? open() : close());
+    trigger.addEventListener("keydown", event => {
+      if (["ArrowDown","ArrowUp"].includes(event.key)) { event.preventDefault(); open(); }
+    });
+    list.addEventListener("keydown", event => {
+      const index = options.indexOf(document.activeElement);
+      const last = options.length - 1;
+      const positions = {ArrowDown:Math.min(index+1,last), ArrowUp:Math.max(0,index-1), Home:0, End:last};
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); }
+      else if (Object.hasOwn(positions,event.key)) { event.preventDefault(); options[positions[event.key]]?.focus(); }
+    });
+    wrap.addEventListener("focusout", event => { if (!wrap.contains(event.relatedTarget)) close(); });
+    select.addEventListener("change", sync);
+    sync();
+  }
+
+  [gridType, mode, direction, paper].forEach(styledSelect);
+  document.addEventListener("pointerdown", event => { if (activeMenu && !activeMenu.wrap.contains(event.target)) activeMenu.close(); });
+  gridType.addEventListener("change", () => {
+    if (!Object.hasOwn(gridLabels,gridType.value)) return;
+    type = gridType.value;
     try { localStorage.setItem("pinyin.gridType", type); } catch {}
     if (data.length) render(data);
   });
@@ -131,8 +213,10 @@ const Worksheet = (() => {
       const dash = "#a7afbc", edge = "#182132";
       line(x, y, x + width, y, "#8c95a5");
       for (const n of [1, 2]) line(x, y + 38 * n / 3, x + width, y + 38 * n / 3, dash, true);
-      line(x, centerY, x + width, centerY, dash, true);
-      line(centerX, top, centerX, top + width, dash, true);
+      if (grid !== "square") {
+        line(x, centerY, x + width, centerY, dash, true);
+        line(centerX, top, centerX, top + width, dash, true);
+      }
       if (grid === "mi") {
         line(x, top, x + width, top + width, dash, true);
         line(x + width, top, x, top + width, dash, true);
@@ -158,7 +242,7 @@ const Worksheet = (() => {
     if (data.length > imageLimit) return showMessage("复制图片每次最多 400 格，可以分段复制，或直接打印。", true);
     let png;
     try {
-      png = imageBlob(data, type, Number(columnsControl.value), Number(fontControl.value) / 100);
+      png = imageBlob(data, type, screenColumns, Number(fontControl.value) / 100);
       if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error("clipboard unsupported");
       await navigator.clipboard.write([new ClipboardItem({"image/png": png})]);
       showMessage("已复制格子图片。");
@@ -381,7 +465,7 @@ const Worksheet = (() => {
     pageWidth = size[0];
     sheet.style.setProperty("--sheet-width", size[0] + "mm");
     sheet.style.setProperty("--sheet-height", size[1] + "mm");
-    $("previewSummary").textContent = "A4 " + (landscape ? "横向" : "纵向") + " · " + pages.length + " 页 · " + (grid === "mi" ? "米字格" : "田字格");
+    $("previewSummary").textContent = "A4 " + (landscape ? "横向" : "纵向") + " · " + pages.length + " 页 · " + gridLabels[grid];
     pageStyle.textContent = "@page { size:A4 " + (landscape ? "landscape" : "portrait") + "; margin:12mm; }";
   }
 
