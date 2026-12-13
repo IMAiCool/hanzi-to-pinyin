@@ -42,14 +42,15 @@ updateCurrentTime();
 setInterval(updateCurrentTime,1000);
 
 async function convert() {
-  if (!input.value.trim()) return showMessage("请先输入汉字。", true);
+  const text = input.value.replace(/[\s\u200B\u2060]+/gu, "");
+  if (!text) return showMessage("请先输入汉字。", true);
   setLoading(true); showMessage("正在转换…");
   try {
-    const response = await fetch("/pinyin", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text:input.value})});
+    const response = await fetch("/pinyin", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text})});
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "转换失败，请稍后重试。");
     renderResult(data.result);
-    const isSingleHanzi=/^[\u3400-\u9fff\uf900-\ufaff]$/.test(input.value);
+    const isSingleHanzi=/^[\u3400-\u9fff\uf900-\ufaff]$/.test(text);
     if (isSingleHanzi && data.result.length > 1) {
       showMessage(`该字为多音字，找到 ${data.result.length} 个读音`);
     } else {
