@@ -129,14 +129,6 @@ textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px rgba(49,94,251,
   .preview-toolbar .button { padding:6px 10px; }
   .preview-scroll { height:66vh; }
 }
-@media print {
-  html,body { margin:0!important; padding:0!important; min-height:0!important; background:white!important; }
-  body.worksheet-print > :not(#printSheet) { display:none!important; }
-  body.worksheet-print > #printSheet { display:block; color:#171717; }
-  #printSheet .worksheet-page { width:var(--sheet-width); min-height:calc(var(--sheet-height) - .5mm); padding:12mm; break-after:page; }
-  #printSheet .worksheet-page:last-child { break-after:auto; }
-}
-
 .definition-stroke-panel { margin:0 0 18px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#f8faff; white-space:normal; }
 .definition-stroke-title { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .definition-stroke-title h3 { margin:0; font-size:16px; }
