@@ -57,28 +57,9 @@ async function convert() {
   finally { setLoading(false); }
 }
 
-function renderWritingGrids(result) {
-  const cells = document.createDocumentFragment();
-  for (const item of result) {
-    const grid = document.createElement("div"); grid.className = "writing-grid";
-    const guide = document.createElement("div"); guide.className = "pinyin-guide";
-    const reading = document.createElement("span");
-    reading.textContent = item.pinyin === " " ? "空格" : item.pinyin;
-    guide.appendChild(reading);
-    const square = document.createElement("div"); square.className = "hanzi-square";
-    const char = document.createElement("span");
-    char.textContent = ({" ":"␠", "\n":"↵", "\r":"↵", "\t":"⇥"})[item.char] ?? item.char;
-    square.appendChild(char);
-    grid.append(guide, square);
-    cells.appendChild(grid);
-  }
-  fullOutput.replaceChildren(cells);
-  fullOutput.classList.remove("placeholder");
-}
-
 function renderResult(result) {
   currentResult = result;
-  renderWritingGrids(result);
+  Worksheet.render(result);
   splitOutput.replaceChildren(); splitOutput.classList.remove("empty-state");
   result.forEach(item => {
     const row=document.createElement("div"); row.className="char-row";
@@ -167,4 +148,4 @@ async function copyText(text, button) { try { await navigator.clipboard.writeTex
 function flash(button) { const old=button.textContent; button.textContent="已复制"; setTimeout(()=>button.textContent=old,1200); }
 function showMessage(text,isError=false) { message.textContent=text; message.classList.toggle("error",isError); }
 function setLoading(value) { convertBtn.disabled=value; convertBtn.textContent=value ? "转换中…" : "转换拼音"; }
-function clearAll() { input.value=""; currentResult=[]; counter.textContent="0 / 5000"; fullOutput.textContent="转换结果会显示在这里"; fullOutput.classList.add("placeholder"); splitOutput.textContent="每个字符均提供“字(音)”“拼音”“字+音”三种复制格式。"; splitOutput.classList.add("empty-state"); copyFullBtn.disabled=copySplitBtn.disabled=true; if(definitionDialog.open)definitionDialog.close(); showMessage(""); input.focus(); }
+function clearAll() { input.value=""; currentResult=[]; counter.textContent="0 / 5000"; fullOutput.textContent="转换结果会显示在这里"; fullOutput.classList.add("placeholder"); splitOutput.textContent="每个字符均提供“字(音)”“拼音”“字+音”三种复制格式。"; splitOutput.classList.add("empty-state"); copyFullBtn.disabled=copySplitBtn.disabled=true; Worksheet.clear(); if(definitionDialog.open)definitionDialog.close(); showMessage(""); input.focus(); }
