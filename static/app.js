@@ -13,6 +13,7 @@ const definitionContent = document.querySelector("#definitionContent");
 const closeDefinitionBtn = document.querySelector("#closeDefinitionBtn");
 const currentTime = document.querySelector("#currentTime");
 let currentResult = [];
+const splitResults = items => items.filter(item => Boolean(item.pinyin) && /^\p{Script=Han}$/u.test(item.char));
 const definitionCache = new Map();
 let definitionGeneration = 0;
 definitionDialog.addEventListener("close", () => { definitionGeneration++; Worksheet.closeDefinitionStrokes(); });
@@ -30,7 +31,7 @@ copyFullBtn.addEventListener("click", () => {
   }).join("");
   copyText(text, copyFullBtn);
 });
-copySplitBtn.addEventListener("click", () => copyText(currentResult.map(item => `${item.char}\t${item.pinyin}`).join("\n"), copySplitBtn));
+copySplitBtn.addEventListener("click", () => copyText(splitResults(currentResult).map(item => `${item.char}\t${item.pinyin}`).join("\n"), copySplitBtn));
 closeDefinitionBtn.addEventListener("click", () => definitionDialog.close());
 definitionDialog.addEventListener("click", event => {
   if (event.target === definitionDialog) definitionDialog.close();
@@ -71,18 +72,19 @@ async function convert() {
 function renderResult(result) {
   currentResult = result;
   Worksheet.render(result);
-  splitOutput.replaceChildren(); splitOutput.classList.remove("empty-state");
-  result.forEach(item => {
+  const split = splitResults(result);
+  splitOutput.replaceChildren(); splitOutput.classList.toggle("empty-state", !split.length);
+  if (!split.length) splitOutput.textContent = "没有可分割的汉字拼音。";
+  split.forEach(item => {
     const row=document.createElement("div"); row.className="char-row";
-    const whitespace = /^[\s\u200B\u2060]$/u.test(item.char);
-    const char=document.createElement("span"); char.className="char"; char.textContent=whitespace ? (/[\r\n\u2028\u2029]/u.test(item.char) ? "换行" : item.char === "\t" ? "制表符" : "空格") : item.char;
+    const char=document.createElement("span"); char.className="char"; char.textContent=item.char;
     const py=document.createElement("span"); py.className="pinyin"; py.textContent=item.pinyin;
     const copyGroup=document.createElement("div"); copyGroup.className="row-copy-group";
-    const formats=item.pinyin ? [
+    const formats=[
       {label:"字(音)", value:`${item.char}(${item.pinyin})`},
       {label:"拼音", value:item.pinyin},
       {label:"字+音", value:`${item.char}${item.pinyin}`}
-    ] : [{label:"复制原字符",value:item.char}];
+    ];
     formats.forEach(format => {
       const button=document.createElement("button");
       button.className="row-copy"; button.type="button"; button.textContent=format.label;
@@ -91,7 +93,7 @@ function renderResult(result) {
       button.addEventListener("click",()=>copyText(format.value,button));
       copyGroup.appendChild(button);
     });
-    if (/^\p{Script=Han}$/u.test(item.char)) {
+    {
       const definitionButton=document.createElement("button");
       definitionButton.className="row-copy definition-button";
       definitionButton.type="button";
@@ -102,7 +104,8 @@ function renderResult(result) {
     }
     row.append(char,py,copyGroup); splitOutput.appendChild(row);
   });
-  copyFullBtn.disabled=copySplitBtn.disabled=result.length === 0;
+  copyFullBtn.disabled = result.length === 0;
+  copySplitBtn.disabled = split.length === 0;
 }
 
 function normalizePinyin(value) {
