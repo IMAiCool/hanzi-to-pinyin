@@ -162,8 +162,13 @@ const Worksheet = (() => {
         if (Array.isArray(payload.strokes) && payload.strokes.length <= 90 && payload.strokes.length > 0 &&
             payload.strokes.every(path => typeof path === "string" && path.length < 12000 &&
               /^[Mm][MmZzLlHhVvCcSsQqTtAaEe0-9\s.,+\-]+$/.test(path))) {
-          sampleData.set(char, payload.strokes);
-          return payload.strokes;
+          const medians = Array.isArray(payload.medians) && payload.medians.length === payload.strokes.length
+            ? payload.medians.map(line => Array.isArray(line) && line.length >= 2 && line.length <= 250 &&
+              line.every(point => Array.isArray(point) && point.length === 2 && point.every(n => Number.isInteger(n) && n >= -200 && n <= 1300))
+              ? line : null) : [];
+          const result = {strokes:payload.strokes, medians};
+          sampleData.set(char, result);
+          return result;
         }
       } catch {} finally {
         clearTimeout(timeout);
@@ -180,12 +185,105 @@ const Worksheet = (() => {
       while (!signal.aborted && next < unique.length) {
         const char = unique[next++];
         const result = await lookup(char, signal);
-        if (result) paths.set(char, result);
+        if (result) paths.set(char, result.strokes);
         status.textContent = "正在准备笔顺 " + (++done) + "/" + unique.length + "…";
       }
     }));
     return paths;
   }
+
+  const strokePanel = $("definitionStrokePanel"), strokeStatus = $("definitionStrokeStatus");
+  const strokeContent = $("definitionStrokeContent"), playPause = $("strokePlayPause");
+  let definitionJob, animations = [], animationId = 0, playing = false;
+  const svgNS = "http://www.w3.org/2000/svg";
+
+  function svgElement(tag, attributes = {}) {
+    const node = document.createElementNS(svgNS, tag);
+    Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, String(value)));
+    return node;
+  }
+
+  function animatedStrokes(sample) {
+    const svg = svgElement("svg", {viewBox:"0 0 1024 1024", class:"animated-stroke-svg", role:"img", "aria-label":"循环笔顺动画"});
+    const defs = svgElement("defs");
+    const shadow = svgElement("g", {transform:"translate(0 900) scale(1 -1)", fill:"#d9dee7"});
+    const active = svgElement("g", {transform:"translate(0 900) scale(1 -1)", fill:"#25324a"});
+    const cycle = sample.strokes.length + 2.35;
+    const duration = cycle * 440;
+    const pending = [];
+    sample.strokes.forEach((path, index) => {
+      shadow.appendChild(svgElement("path", {d:path}));
+      const ink = svgElement("path", {d:path});
+      const line = sample.medians[index];
+      const begin = (.5 + index) / cycle, end = (1.25 + index) / cycle;
+      if (line) {
+        const id = "stroke-mask-" + (++animationId);
+        const mask = svgElement("mask", {id, maskUnits:"userSpaceOnUse", x:-250, y:-250, width:1550, height:1550});
+        const median = svgElement("polyline", {points:line.map(point => point.join(",")).join(" "),
+          fill:"none", stroke:"white", "stroke-width":220, "stroke-linecap":"round", "stroke-linejoin":"round",
+          pathLength:1, "stroke-dasharray":"1 1", "stroke-dashoffset":1});
+        mask.appendChild(median); defs.appendChild(mask);
+        ink.setAttribute("mask", "url(#" + id + ")");
+        pending.push([median, [{strokeDashoffset:1,offset:0},{strokeDashoffset:1,offset:begin},
+          {strokeDashoffset:0,offset:end},{strokeDashoffset:0,offset:.98},{strokeDashoffset:1,offset:1}]]);
+      } else {
+        ink.style.opacity = "0";
+        pending.push([ink, [{opacity:0,offset:0},{opacity:0,offset:begin},
+          {opacity:1,offset:Math.min(begin+.006,end)},{opacity:1,offset:.98},{opacity:0,offset:1}]]);
+      }
+      active.appendChild(ink);
+    });
+    svg.append(defs, shadow, active);
+    return {svg, pending, duration};
+  }
+
+  function closeDefinitionStrokes() {
+    definitionJob?.abort();
+    definitionJob = null;
+    animations.forEach(animation => animation.cancel());
+    animations = [];
+    playing = false;
+    playPause.hidden = true;
+    strokeContent.replaceChildren();
+    strokeStatus.textContent = "";
+    strokePanel.hidden = true;
+  }
+
+  async function showDefinitionStrokes(char) {
+    closeDefinitionStrokes();
+    if (!isHan(char)) return;
+    const job = new AbortController();
+    definitionJob = job;
+    strokePanel.hidden = false;
+    strokeStatus.textContent = "正在加载笔顺…";
+    const sample = await lookup(char, job.signal);
+    if (job.signal.aborted) return;
+    if (!sample) { strokeStatus.textContent = "这个字暂无可用笔顺。"; return; }
+    strokeStatus.textContent = "共 " + sample.strokes.length + " 笔";
+    const stage = element("div", "definition-animation");
+    const {svg, pending, duration} = animatedStrokes(sample);
+    stage.appendChild(svg);
+    const steps = element("div", "definition-stroke-steps");
+    sample.strokes.forEach((_, index) => {
+      const step = element("div", "definition-stroke-step");
+      step.setAttribute("aria-label", "第 " + (index + 1) + " 笔");
+      step.append(strokeGraphic(sample.strokes.slice(0,index+1)), element("span", "", index+1));
+      steps.appendChild(step);
+    });
+    strokeContent.append(stage, steps);
+    if (!Element.prototype.animate) return;
+    animations = pending.map(([node,keyframes]) => node.animate(keyframes, {duration,iterations:Infinity,easing:"linear"}));
+    playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!playing) animations.forEach(animation => animation.pause());
+    playPause.textContent = playing ? "暂停动画" : "播放动画";
+    playPause.hidden = false;
+  }
+
+  playPause.addEventListener("click", () => {
+    playing = !playing;
+    animations.forEach(animation => playing ? animation.play() : animation.pause());
+    playPause.textContent = playing ? "暂停动画" : "播放动画";
+  });
 
   function updateOptions() {
     const vertical = direction.value === "vertical", practice = mode.value === "practice";
@@ -285,5 +383,5 @@ const Worksheet = (() => {
     document.body.classList.remove("worksheet-print");
     sheet.replaceChildren();
   });
-  return {render, clear};
+  return {render, clear, showDefinitionStrokes, closeDefinitionStrokes};
 })();
