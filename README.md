@@ -1,7 +1,7 @@
 # 汉字转带声调拼音
 
 一个基于 Flask、jieba 和 pypinyin 的汉字拼音转换工具，支持上下文分词、多音字读音展示、逐字复制和汉字释义查询。
-基于bs4+requests获取获取单字释义，数据来源于https://www.zdic.net
+单字释义来自 [汉典](https://www.zdic.net)。
 
 ## 功能
 
@@ -23,7 +23,9 @@
 ├── hanzi_to_pinyin.py      # 分词与拼音转换
 ├── get_definition.py       # 汉字释义请求与解析
 ├── requirements.txt        # Python 依赖
-├── Dockerfile              # Docker 镜像配置
+├── Dockerfile              # Gunicorn 生产镜像
+├── compose.yaml            # 生产端口只绑定到宿主机回环地址
+├── scripts/smoke_test.py   # 首页、健康及真实转换检查
 ├── templates/
 │   └── index.html          # 页面模板
 ├── static/
@@ -36,51 +38,43 @@
 
 ## 本地运行
 
-要求 Python 3.10 或更高版本。
-
-### Windows PowerShell
+本地开发使用 Conda。开发入口只监听本机，不用于生产。
 
 ```powershell
-cd D:\Project\flask-hanzi-pinyin
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe main.py
+conda create -n hanzi-pinyin -c conda-forge python=3.12 "flask>=3,<4" "jieba>=0.42,<1" "pypinyin>=0.53,<1" "beautifulsoup4>=4.12,<5" "requests>=2.31,<3" pytest -y
+conda activate hanzi-pinyin
+python main.py
 ```
 
 访问：<http://127.0.0.1:5000>
 
-## Docker 部署
+## 生产部署：Docker Compose + 宿主机 Nginx
 
-Dockerfile 默认通过阿里云 PyPI 镜像安装依赖。
+容器内由非 root 的 Gunicorn 监听 5000；Compose 只发布宿主机的 `127.0.0.1:5000`。保留 Nginx 已有 HTTPS 和 `proxy_pass http://127.0.0.1:5000;`，不用开放云防火墙的 5000 端口。
 
-```bash
-docker build --no-cache -t flask-hanzi-pinyin .
-docker run -d \
-  --name flask-hanzi-pinyin \
-  --restart unless-stopped \
-  -p 5000:5000 \
-  flask-hanzi-pinyin
-```
+### 并行验证（不停止旧容器）
 
-访问：<http://服务器IP:5000>
-
-查看日志：
+先确认 15000 未被监听，且 Docker 有构建镜像所需的磁盘空间。在项目根目录执行：
 
 ```bash
-docker logs -f flask-hanzi-pinyin
+PINYIN_IMAGE=flask-hanzi-pinyin:staged PINYIN_PORT=15000 \
+  docker compose -p pinyin-stage up -d --build
+python3 scripts/smoke_test.py http://127.0.0.1:15000
 ```
 
-健康检查：
+如果新进程尚未就绪，先看 `docker compose -p pinyin-stage logs --tail=50`，确认启动完成再复测。测试包含“银行行长”实际转换，不依赖外部释义网站。
+
+### 切换生产
+
+确认预演通过后，再确认是谁占用 5000。如果是通过 `docker run` 创建的旧容器，只停止该拼音容器，不删除它或镜像；不要停止 Feishu 或其他 Compose 项目。用刚验证过的同一镜像启动生产：
 
 ```bash
-curl http://127.0.0.1:5000/health
+PINYIN_IMAGE=flask-hanzi-pinyin:staged docker compose -p pinyin-prod up -d --no-build
+python3 scripts/smoke_test.py http://127.0.0.1:5000
+python3 scripts/smoke_test.py https://pinyin.imaicool.com
 ```
 
-返回：
-
-```json
-{"status":"ok"}
-```
+确认正常后，清理预演容器：`docker compose -p pinyin-stage down`。生产日志：`docker compose -p pinyin-prod logs --tail=50`。如果切换失败，只停止新建的生产项目并排查；不要把旧调试容器重新对公网开放。
 
 ## API
 
@@ -129,8 +123,8 @@ Content-Type: application/json
 ## 测试
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install pytest
-.\.venv\Scripts\python.exe -m pytest -q
+conda activate hanzi-pinyin
+python -m pytest -q
 ```
 
 ## 常见部署问题
@@ -140,7 +134,7 @@ Content-Type: application/json
 请从项目根目录构建镜像，并确认 `main.py`、`hanzi_to_pinyin.py` 和 `get_definition.py` 均已复制到 `/app`：
 
 ```bash
-docker run --rm flask-hanzi-pinyin ls -la /app
+docker compose -p pinyin-prod exec pinyin ls -la /app
 ```
 
 ### 页面与本地版本不一致
@@ -152,7 +146,7 @@ docker run --rm flask-hanzi-pinyin ls -la /app
 在容器中检查汉典网站的网络连通性：
 
 ```bash
-docker exec flask-hanzi-pinyin python -c "import requests; print(requests.get('https://www.zdic.net/hans/行', timeout=10).status_code)"
+docker compose -p pinyin-prod exec pinyin python -c "import requests; print(requests.get('https://www.zdic.net/hans/行', timeout=10).status_code)"
 ```
 
 ### demo网站
